@@ -26,6 +26,13 @@ def test_telugu_add_with_unit_and_quantity():
     assert not milk.needs_verification
 
 
+def test_selected_language_controls_follow_up_prompt_for_romanized_input():
+    result = parse_utterance("milk add", language="te")
+
+    assert result.language == "te"
+    assert result.question == "పాలు ఎంత కావాలి?"
+
+
 def test_english_litres_with_unit_attached_to_digit():
     r = parse_utterance("need 1L milk")
     milk = item_for(r, "milk")

@@ -26,6 +26,7 @@ from .store import Store, StoreError
 class VoiceIn(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     user_id: str = "default"
+    language: Literal["en", "hi", "te"] | None = None
 
     @field_validator("text")
     @classmethod
@@ -180,7 +181,7 @@ def health():
 @app.post("/api/voice")
 def voice(body: VoiceIn):
     with store().lock:
-        parsed = parse_utterance(body.text, store().product_names())
+        parsed = parse_utterance(body.text, store().product_names(), body.language)
         result = _run(store().propose_from_parse, parsed)
     result["heard"] = body.text
     return result

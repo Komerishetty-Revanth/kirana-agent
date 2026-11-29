@@ -52,9 +52,7 @@ const LANGS = {
 const COPY = {
   en: {
     chooseLanguage: "Choose your language", title: "Kirana Voice Stock",
-    workspace: "INVENTORY WORKSPACE", connected: "Online", checking: "Checking connection…",
-    language: "Language", onlineDetail: "Stock service is reachable.",
-    offlineDetail: "Showing saved stock. Words queue until reconnect; confirmations need a connection.",
+    workspace: "INVENTORY WORKSPACE", language: "Language",
     offlineBanner: "Offline — saved stock is shown. You can prepare entries, but nothing changes until you reconnect and confirm.",
     dataLoadError: "Inventory data could not be loaded. Refresh to try again.",
     assistantName: "Kirana assistant",
@@ -71,6 +69,7 @@ const COPY = {
     photoTooLarge: "Choose an image smaller than 8 MB.",
     photoReadError: "I couldn’t open that image. Please choose another one.",
     micUnavailable: "Voice input isn’t available in this browser. You can type instead.",
+    voiceOffline: "Voice may need internet in this browser. You can type while offline.",
     micDenied: "Microphone access was blocked. Allow it for this site, then try again.",
     micNoSpeech: "I didn’t hear anything clearly. Please try again or type your request.",
     micError: "I couldn’t start voice input. Check your microphone and try again.",
@@ -85,24 +84,16 @@ const COPY = {
     stockUpdated: "Stock was updated and saved. Ask for the latest stock or open history.",
     receivedUpdated: "Received stock was saved; current stock and order status are updated.",
     orderReady: "Order confirmed and saved. Review it in Orders; WhatsApp sending is manual.",
-    voiceEntry: "Quick stock entry", voiceHelper: "Say what changed. Nothing saves until you confirm.",
     inventorySnapshot: "Inventory snapshot", inventoryHelper: "Stock on hand compared with reorder levels.",
-    productsTracked: "Products tracked", attention: "Need attention",
     stockOnHand: "Stock on hand", reorderLevel: "Reorder level",
     noProducts: "No stock tracked yet. Say “add [quantity] [product]” to begin.",
     noOrders: "No confirmed orders yet.",
-    steps: ["1. Check stock", "2. Add stock", "3. Generate orders", "4. Receive stock", "5. Remove stock / sales"],
     speak: "🎤 Tap to speak", listening: "Listening…", type: "Or type here", send: "Send",
-    saved: "Saved", cancelled: "Cancelled", offline: "Offline",
+    cancelled: "Cancelled", offline: "Offline",
     offlineBody: "Your words are kept; Confirm was not sent.",
     reconnect: "Connect before Confirm, Edit or Cancel.", stock: "Stock",
-    lowCount: "need attention", suggestedOrders: "Suggested orders",
-    generateOrders: "Generate low-stock order", whatsapp: "WhatsApp",
+    lowCount: "need attention", whatsapp: "WhatsApp",
     whatsappHint: "Opens a pre-filled message. Review it and tap Send in WhatsApp.",
-    addStock: "Add stock", addExample: "Speak or type, for example: “20 packets of milk add”.",
-    removeStock: "Remove stock", removeExample: "Speak or type “remove 2 packets milk” or “2 packets of milk sold”. Confirm before stock is reduced.",
-    receiveStock: "Receive stock", receiveExample: "Speak or type a received quantity, for example: “received 18 milk”.",
-    recordSales: "Record sales", salesExample: "Speak or type a sale, for example: “2 packets of milk sold”.",
     setup: "Shop setup", distributorName: "Distributor name",
     whatsappNumber: "WhatsApp number", addDistributor: "Review distributor",
     confirmAddDistributor: "Confirm distributor", cancelAddDistributor: "Cancel",
@@ -122,33 +113,29 @@ const COPY = {
     preferredDistributor: "Preferred distributor for this product",
     supplierOptions: "Other distributors for this product",
     supplierOptionsHint: "Select one or more alternatives; orders use the preferred or group default.",
-    distributors: "Distributors",
-    productName: "Product name", productUnit: "Unit (e.g. packet, kg)",
-    addProduct: "Add a product", reviewProduct: "Review product",
-    confirmAddProduct: "Confirm product", cancelAddProduct: "Cancel",
-    productPending: "This product will be added with zero stock. Add its stock separately after creation.",
-    productAdded: "Product added. Update its stock with the controls in the inventory list.",
-    reorder: "Reorder", distributor: "Distributor", unassigned: "Unassigned",
-    confirmChanges: "Confirm changes", networkIssue: "Network issue",
+    reorder: "Reorder", unassigned: "Unassigned",
+    confirmChanges: "Confirm changes",
     couldNotSave: "Could not save", savedWords: "Words kept. Will send when connected.",
-    noSupport: "Voice input is not supported. Type instead.", orderTitle: "Kirana order",
     orderStatus: { sent: "Confirmed", partial: "Partial", received: "Received" },
-    confirmPrompt: "Say yes, edit, or cancel.",
-    verbs: { add: "Add", receive: "Receive", sale: "Remove / sale", order: "Order" },
-    ordered: "Ordered", received: "received", short: "short", noOpenOrder: "no open order",
-    newQuantity: "New quantity?", queued: "queued", chart: "stock chart",
+    confirmPrompt: "Review it, then choose Confirm, Edit, or Cancel.",
+    actionQuestions: {
+      add: "Add {items} to stock?",
+      receive: "Record {items} as received?",
+      sale: "Remove {items} from stock?",
+      order: "Prepare an order for {items}?",
+    },
+    noOpenOrder: "no open order",
+    newQuantity: "New quantity?", chart: "stock chart",
     updateStock: "Update this product's stock", adjustAmount: "Quantity",
     addToStock: "Add", removeFromStock: "Remove",
     history: "Stock history", showHistory: "View history", hideHistory: "Hide history",
     noHistory: "No confirmed stock changes yet.", previousStock: "Before",
     currentStock: "After", historyReasons: { stock_in: "Added", sale: "Removed / sale", receive: "Received" },
-    confirm: "✔ Confirm", edit: "✎ Edit", cancel: "✖ Cancel", workflow: "Optional dashboard views",
+    confirm: "✔ Confirm", edit: "✎ Edit", cancel: "✖ Cancel",
   },
   hi: {
     chooseLanguage: "अपनी भाषा चुनें", title: "किराना स्टॉक",
-    workspace: "इन्वेंटरी कार्यक्षेत्र", connected: "ऑनलाइन", checking: "कनेक्शन जाँच रहे हैं…",
-    language: "भाषा", onlineDetail: "स्टॉक सेवा उपलब्ध है।",
-    offlineDetail: "सहेजा हुआ स्टॉक दिख रहा है। शब्द कनेक्शन लौटने तक कतार में रहेंगे; पुष्टि के लिए कनेक्शन चाहिए।",
+    workspace: "इन्वेंटरी कार्यक्षेत्र", language: "भाषा",
     offlineBanner: "ऑफ़लाइन — सहेजा हुआ स्टॉक दिख रहा है। दोबारा कनेक्ट करके पुष्टि करने तक कोई बदलाव नहीं होगा।",
     dataLoadError: "स्टॉक का डेटा लोड नहीं हो सका। फिर से कोशिश करने के लिए पेज रीफ़्रेश करें।",
     assistantName: "किराना सहायक",
@@ -165,6 +152,7 @@ const COPY = {
     photoTooLarge: "8 MB से छोटी फोटो चुनें।",
     photoReadError: "यह फोटो नहीं खुली। दूसरी फोटो चुनें।",
     micUnavailable: "इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। आप लिखकर बता सकते हैं।",
+    voiceOffline: "इस ब्राउज़र में आवाज़ के लिए इंटरनेट लग सकता है। ऑफ़लाइन होने पर लिखकर बताएं।",
     micDenied: "माइक्रोफ़ोन की अनुमति नहीं मिली। इस साइट के लिए अनुमति देकर फिर कोशिश करें।",
     micNoSpeech: "आवाज़ साफ़ नहीं सुनाई दी। फिर बोलें या लिखकर बताएं।",
     micError: "आवाज़ शुरू नहीं हो सकी। माइक्रोफ़ोन जाँचकर फिर कोशिश करें।",
@@ -179,24 +167,16 @@ const COPY = {
     stockUpdated: "स्टॉक सहेज दिया है। नया स्टॉक पूछें या इतिहास देखें।",
     receivedUpdated: "मिला हुआ स्टॉक सहेज दिया है; मौजूदा स्टॉक और ऑर्डर की स्थिति अपडेट है।",
     orderReady: "ऑर्डर की पुष्टि और सेव हो गया। ऑर्डर में देखें; WhatsApp पर भेजना आपके हाथ में है।",
-    voiceEntry: "जल्दी स्टॉक दर्ज करें", voiceHelper: "बदलाव बोलें। पुष्टि से पहले कुछ भी सहेजा नहीं जाएगा।",
     inventorySnapshot: "स्टॉक का सार", inventoryHelper: "मौजूदा स्टॉक और फिर से मंगाने का स्तर।",
-    productsTracked: "कुल सामान", attention: "ध्यान दें",
     stockOnHand: "मौजूदा स्टॉक", reorderLevel: "फिर से मंगाने का स्तर",
     noProducts: "अभी स्टॉक दर्ज नहीं है। शुरू करने के लिए “दूध 10 जोड़ो” कहें।",
     noOrders: "अभी कोई पुष्ट ऑर्डर नहीं है।",
-    steps: ["1. स्टॉक देखें", "2. स्टॉक जोड़ें", "3. ऑर्डर बनाएं", "4. माल प्राप्त करें", "5. स्टॉक घटाएँ / बिक्री"],
     speak: "🎤 बोलने के लिए दबाएँ", listening: "सुन रहे हैं…", type: "या यहाँ लिखें", send: "भेजें",
-    saved: "सहेजा गया", cancelled: "रद्द किया", offline: "ऑफ़लाइन",
+    cancelled: "रद्द किया", offline: "ऑफ़लाइन",
     offlineBody: "आपके शब्द सुरक्षित हैं; पुष्टि नहीं भेजी गई।",
     reconnect: "पुष्टि, बदलाव या रद्द करने के लिए कनेक्ट करें।", stock: "स्टॉक",
-    lowCount: "ध्यान दें", suggestedOrders: "सुझाए गए ऑर्डर",
-    generateOrders: "कम स्टॉक का ऑर्डर बनाएं", whatsapp: "व्हाट्सऐप",
+    lowCount: "ध्यान दें", whatsapp: "व्हाट्सऐप",
     whatsappHint: "पहले से भरा संदेश खुलेगा। देखकर WhatsApp में भेजें दबाएँ।",
-    addStock: "स्टॉक जोड़ें", addExample: "बोलें या लिखें, जैसे: “20 packet दूध जोड़ो”.",
-    removeStock: "स्टॉक घटाएँ", removeExample: "बोलें या लिखें: “दूध 2 packet निकालो” या “दूध 2 packet बेचा”. स्टॉक घटाने से पहले पुष्टि करें।",
-    receiveStock: "माल प्राप्त करें", receiveExample: "मिली मात्रा बोलें या लिखें, जैसे: “दूध 18 packet मिला”.",
-    recordSales: "बिक्री लिखें", salesExample: "बिक्री बोलें या लिखें, जैसे: “दूध 2 packet बेचा”.",
     setup: "दुकान सेटअप", distributorName: "वितरक का नाम",
     whatsappNumber: "व्हाट्सऐप नंबर", addDistributor: "वितरक जाँचें",
     confirmAddDistributor: "वितरक जोड़ने की पुष्टि", cancelAddDistributor: "रद्द करें",
@@ -216,33 +196,29 @@ const COPY = {
     preferredDistributor: "इस सामान का पसंदीदा वितरक",
     supplierOptions: "इस सामान के अन्य वितरक",
     supplierOptionsHint: "एक या अधिक विकल्प चुनें; ऑर्डर पसंदीदा या समूह के वितरक को जाएगा।",
-    distributors: "वितरक",
-    productName: "सामान का नाम", productUnit: "इकाई (जैसे packet, kg)",
-    addProduct: "सामान जोड़ें", reviewProduct: "सामान जाँचें",
-    confirmAddProduct: "सामान जोड़ने की पुष्टि", cancelAddProduct: "रद्द करें",
-    productPending: "यह सामान शून्य स्टॉक के साथ जुड़ेगा। जोड़ने के बाद स्टॉक अलग से दर्ज करें।",
-    productAdded: "सामान जुड़ गया। स्टॉक सूची के नियंत्रण से मात्रा दर्ज करें।",
-    reorder: "फिर से मंगाने का स्तर", distributor: "वितरक", unassigned: "नहीं चुना",
-    confirmChanges: "बदलाव की पुष्टि", networkIssue: "नेटवर्क समस्या",
+    reorder: "फिर से मंगाने का स्तर", unassigned: "नहीं चुना",
+    confirmChanges: "बदलाव की पुष्टि",
     couldNotSave: "सहेज नहीं सके", savedWords: "शब्द सुरक्षित हैं; कनेक्ट होने पर भेजेंगे।",
-    noSupport: "इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। लिखें।", orderTitle: "किराना ऑर्डर",
     orderStatus: { sent: "पुष्ट", partial: "आंशिक", received: "प्राप्त" },
-    confirmPrompt: "हाँ कहें, बदलें या रद्द करें।",
-    verbs: { add: "जोड़ें", receive: "प्राप्त करें", sale: "घटाएँ / बिक्री", order: "ऑर्डर" },
-    ordered: "ऑर्डर", received: "मिले", short: "कम", noOpenOrder: "कोई खुला ऑर्डर नहीं",
-    newQuantity: "नई मात्रा?", queued: "कतार में", chart: "स्टॉक चार्ट",
+    confirmPrompt: "देख लें, फिर पुष्टि, बदलाव या रद्द करें चुनें।",
+    actionQuestions: {
+      add: "क्या {items} स्टॉक में जोड़ दूँ?",
+      receive: "क्या {items} प्राप्त दर्ज करूँ?",
+      sale: "क्या {items} स्टॉक से घटा दूँ?",
+      order: "क्या {items} का ऑर्डर तैयार करूँ?",
+    },
+    noOpenOrder: "कोई खुला ऑर्डर नहीं",
+    newQuantity: "नई मात्रा?", chart: "स्टॉक चार्ट",
     updateStock: "इस सामान का स्टॉक बदलें", adjustAmount: "मात्रा",
     addToStock: "जोड़ें", removeFromStock: "घटाएँ",
     history: "स्टॉक इतिहास", showHistory: "इतिहास देखें", hideHistory: "इतिहास छिपाएँ",
     noHistory: "अभी तक स्टॉक में कोई पुष्ट बदलाव नहीं।", previousStock: "पहले",
     currentStock: "बाद में", historyReasons: { stock_in: "जोड़ा", sale: "घटाया / बिक्री", receive: "मिला" },
-    confirm: "✔ पुष्टि", edit: "✎ बदलें", cancel: "✖ रद्द करें", workflow: "डैशबोर्ड के विकल्प",
+    confirm: "✔ पुष्टि", edit: "✎ बदलें", cancel: "✖ रद्द करें",
   },
   te: {
     chooseLanguage: "మీ భాషను ఎంచుకోండి", title: "కిరాణా స్టాక్",
-    workspace: "ఇన్వెంటరీ వర్క్‌స్పేస్", connected: "ఆన్‌లైన్", checking: "కనెక్షన్ చూస్తున్నాం…",
-    language: "భాష", onlineDetail: "స్టాక్ సేవ అందుబాటులో ఉంది.",
-    offlineDetail: "సేవ్ చేసిన స్టాక్ చూపిస్తున్నాం. కనెక్షన్ వచ్చేవరకు మాటలు క్యూలో ఉంటాయి; నిర్ధారించడానికి కనెక్షన్ కావాలి.",
+    workspace: "ఇన్వెంటరీ వర్క్‌స్పేస్", language: "భాష",
     offlineBanner: "ఆఫ్‌లైన్ — సేవ్ చేసిన స్టాక్ చూపిస్తున్నాం. మళ్లీ కనెక్ట్ అయి నిర్ధారించే వరకు మార్పులు జరగవు.",
     dataLoadError: "స్టాక్ వివరాలు లోడ్ కాలేదు. మళ్లీ ప్రయత్నించడానికి పేజీని రిఫ్రెష్ చేయండి.",
     assistantName: "కిరాణా సహాయకుడు",
@@ -259,6 +235,7 @@ const COPY = {
     photoTooLarge: "8 MB కంటే చిన్న ఫోటోను ఎంచుకోండి.",
     photoReadError: "ఈ ఫోటో తెరవలేకపోయాను. మరోదాన్ని ఎంచుకోండి.",
     micUnavailable: "ఈ బ్రౌజర్‌లో వాయిస్ అందుబాటులో లేదు. టైప్ చేసి చెప్పవచ్చు.",
+    voiceOffline: "ఈ బ్రౌజర్‌లో వాయిస్‌కు ఇంటర్నెట్ అవసరం కావచ్చు. ఆఫ్‌లైన్‌లో టైప్ చేయండి.",
     micDenied: "మైక్రోఫోన్ అనుమతి నిరాకరించబడింది. ఈ సైట్‌కు అనుమతి ఇచ్చి మళ్లీ ప్రయత్నించండి.",
     micNoSpeech: "స్పష్టంగా వినిపించలేదు. మళ్లీ మాట్లాడండి లేదా టైప్ చేయండి.",
     micError: "వాయిస్ ప్రారంభం కాలేదు. మైక్రోఫోన్ తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
@@ -273,24 +250,16 @@ const COPY = {
     stockUpdated: "స్టాక్ సేవ్ చేయబడింది. తాజా స్టాక్ అడగండి లేదా చరిత్ర చూడండి.",
     receivedUpdated: "వచ్చిన స్టాక్ సేవ్ చేయబడింది; ప్రస్తుత స్టాక్, ఆర్డర్ స్థితి నవీకరించబడ్డాయి.",
     orderReady: "ఆర్డర్ నిర్ధారించి సేవ్ చేశాం. ఆర్డర్లలో చూడండి; WhatsAppలో పంపడం మీ చేతిలోనే ఉంటుంది.",
-    voiceEntry: "త్వరిత స్టాక్ నమోదు", voiceHelper: "మార్పు చెప్పండి. నిర్ధారించే వరకు ఏదీ సేవ్ కాదు.",
     inventorySnapshot: "స్టాక్ సంగ్రహం", inventoryHelper: "ప్రస్తుత స్టాక్ మరియు మళ్లీ ఆర్డర్ స్థాయి.",
-    productsTracked: "ఉత్పత్తుల సంఖ్య", attention: "గమనించాలి",
     stockOnHand: "ప్రస్తుత స్టాక్", reorderLevel: "మళ్లీ ఆర్డర్ స్థాయి",
     noProducts: "ఇంకా స్టాక్ నమోదు కాలేదు. “పాలు 10 చేర్చు” అని చెప్పి మొదలుపెట్టండి.",
     noOrders: "నిర్ధారించిన ఆర్డర్లు ఇంకా లేవు.",
-    steps: ["1. స్టాక్ చూడండి", "2. స్టాక్ చేర్చండి", "3. ఆర్డర్లు", "4. సరుకు స్వీకరణ", "5. స్టాక్ తీసివేత / అమ్మకాలు"],
     speak: "🎤 మాట్లాడేందుకు నొక్కండి", listening: "వింటున్నాం…", type: "లేదా ఇక్కడ టైప్ చేయండి", send: "పంపండి",
-    saved: "భద్రపరచబడింది", cancelled: "రద్దు చేయబడింది", offline: "ఆఫ్‌లైన్",
+    cancelled: "రద్దు చేయబడింది", offline: "ఆఫ్‌లైన్",
     offlineBody: "మీ మాటలు భద్రంగా ఉన్నాయి; నిర్ధారణ పంపలేదు.",
     reconnect: "నిర్ధారించడానికి, మార్చడానికి లేదా రద్దు చేయడానికి కనెక్ట్ చేయండి.",
-    stock: "స్టాక్", lowCount: "గమనించాలి", suggestedOrders: "సూచించిన ఆర్డర్లు",
-    generateOrders: "తక్కువ స్టాక్ ఆర్డర్", whatsapp: "వాట్సాప్",
+    stock: "స్టాక్", lowCount: "గమనించాలి", whatsapp: "వాట్సాప్",
     whatsappHint: "ముందే నింపిన సందేశం తెరుచుకుంటుంది. చూసి WhatsAppలో Send నొక్కండి.",
-    addStock: "స్టాక్ చేర్చండి", addExample: "ఉదాహరణ: “పాలు 20 packets add cheyyi”.",
-    removeStock: "స్టాక్ తీసివేయండి", removeExample: "చెప్పండి లేదా టైప్ చేయండి: “పాలు రెండు packets తీసివేయి” లేదా “పాలు 2 packets ammesanu”. తగ్గించే ముందు నిర్ధారించండి.",
-    receiveStock: "సరుకు స్వీకరించండి", receiveExample: "ఉదాహరణ: “పాలు 18 packets vachindi”.",
-    recordSales: "అమ్మకాలు నమోదు", salesExample: "ఉదాహరణ: “పాలు 2 packets ammesanu”.",
     setup: "దుకాణం సెటప్", distributorName: "పంపిణీదారు పేరు",
     whatsappNumber: "వాట్సాప్ నంబర్", addDistributor: "పంపిణీదారుని సమీక్షించండి",
     confirmAddDistributor: "పంపిణీదారుని చేర్చడాన్ని నిర్ధారించండి", cancelAddDistributor: "రద్దు",
@@ -310,28 +279,25 @@ const COPY = {
     preferredDistributor: "ఈ ఉత్పత్తికి ఇష్టమైన పంపిణీదారు",
     supplierOptions: "ఈ ఉత్పత్తికి ఇతర పంపిణీదారులు",
     supplierOptionsHint: "ఒకటి లేదా ఎక్కువ ప్రత్యామ్నాయాలు ఎంచుకోండి; ఆర్డర్లు ఇష్టమైన లేదా గుంపు పంపిణీదారునికి వెళ్తాయి.",
-    distributors: "పంపిణీదారులు",
-    productName: "ఉత్పత్తి పేరు", productUnit: "యూనిట్ (ఉదా. packet, kg)",
-    addProduct: "ఉత్పత్తిని చేర్చండి", reviewProduct: "ఉత్పత్తిని చూడండి",
-    confirmAddProduct: "ఉత్పత్తి చేర్పును నిర్ధారించండి", cancelAddProduct: "రద్దు",
-    productPending: "ఈ ఉత్పత్తి సున్నా స్టాక్‌తో చేరుతుంది. తర్వాత స్టాక్‌ను విడిగా నమోదు చేయండి.",
-    productAdded: "ఉత్పత్తి చేరింది. స్టాక్ జాబితాలోని నియంత్రణలతో పరిమాణం నమోదు చేయండి.",
-    reorder: "మళ్లీ ఆర్డర్ స్థాయి", distributor: "పంపిణీదారు", unassigned: "కేటాయించలేదు",
-    confirmChanges: "మార్పులను నిర్ధారించండి", networkIssue: "నెట్‌వర్క్ సమస్య",
+    reorder: "మళ్లీ ఆర్డర్ స్థాయి", unassigned: "కేటాయించలేదు",
+    confirmChanges: "మార్పులను నిర్ధారించండి",
     couldNotSave: "భద్రపరచలేకపోయాం", savedWords: "మాటలు భద్రంగా ఉన్నాయి; కనెక్ట్ అయినప్పుడు పంపుతాం.",
-    noSupport: "ఈ బ్రౌజర్‌లో వాయిస్ లేదు. టైప్ చేయండి.", orderTitle: "కిరాణా ఆర్డర్",
     orderStatus: { sent: "నిర్ధారించబడింది", partial: "పాక్షికం", received: "స్వీకరించబడింది" },
-    confirmPrompt: "అవును, మార్చు లేదా రద్దు చేయండి.",
-    verbs: { add: "చేర్చండి", receive: "స్వీకరించండి", sale: "తీసివేత / అమ్మకం", order: "ఆర్డర్" },
-    ordered: "ఆర్డర్", received: "వచ్చింది", short: "తక్కువ", noOpenOrder: "ఓపెన్ ఆర్డర్ లేదు",
-    newQuantity: "కొత్త పరిమాణం?", queued: "క్యూలో", chart: "స్టాక్ చార్ట్",
+    confirmPrompt: "చూసి, నిర్ధారించండి, మార్చండి లేదా రద్దు చేయండి.",
+    actionQuestions: {
+      add: "{items} స్టాక్‌లో చేర్చనా?",
+      receive: "{items} అందిన సరుకుగా నమోదు చేయనా?",
+      sale: "స్టాక్ నుంచి {items} తీసివేయనా?",
+      order: "{items} ఆర్డర్ సిద్ధం చేయనా?",
+    },
+    noOpenOrder: "తెరిచి ఉన్న ఆర్డర్ లేదు",
+    newQuantity: "కొత్త పరిమాణం?", chart: "స్టాక్ చార్ట్",
     updateStock: "ఈ ఉత్పత్తి స్టాక్ మార్చండి", adjustAmount: "పరిమాణం",
     addToStock: "చేర్చండి", removeFromStock: "తీసివేయండి",
     history: "స్టాక్ చరిత్ర", showHistory: "చరిత్ర చూడండి", hideHistory: "చరిత్ర దాచండి",
     noHistory: "ఇంకా నిర్ధారించిన స్టాక్ మార్పులు లేవు.", previousStock: "ముందు",
     currentStock: "తర్వాత", historyReasons: { stock_in: "చేర్చారు", sale: "తీసివేత / అమ్మకం", receive: "వచ్చింది" },
     confirm: "✔ నిర్ధారించండి", edit: "✎ మార్చండి", cancel: "✖ రద్దు",
-    workflow: "డాష్‌బోర్డ్ ఎంపికలు",
   },
 };
 
@@ -343,9 +309,18 @@ function speak(text, lang) {
   window.speechSynthesis.speak(utterance);
 }
 
-function readQueue() {
+function readQueue(language = "en") {
   try {
-    return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
+    const saved = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.map((entry) => {
+      if (typeof entry === "string") return { text: entry, language };
+      if (typeof entry?.text !== "string") return null;
+      return {
+        text: entry.text,
+        language: LANGS[entry.language] ? entry.language : language,
+      };
+    }).filter(Boolean);
   } catch {
     return [];
   }
@@ -395,7 +370,6 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [connectionChecked, setConnectionChecked] = useState(false);
   const [dataLoadError, setDataLoadError] = useState("");
-  const [queue, setQueue] = useState(readQueue);
   const [listening, setListening] = useState(false);
   const [setupName, setSetupName] = useState("");
   const [setupPhone, setSetupPhone] = useState("");
@@ -411,11 +385,12 @@ export default function App() {
 
   useEffect(() => {
     if (lang) {
-      setChatMessages((messages) => messages.length ? messages : [{
-        id: "welcome",
-        role: "assistant",
-        text: t.agentWelcome,
-      }]);
+      setChatMessages((messages) => {
+        const welcome = { id: "welcome", role: "assistant", text: t.agentWelcome };
+        return messages.length
+          ? messages.map((message) => message.id === "welcome" ? welcome : message)
+          : [welcome];
+      });
     }
   }, [lang, t.agentWelcome]);
 
@@ -508,26 +483,30 @@ export default function App() {
     queueProcessingRef.current = true;
     try {
       while (navigator.onLine) {
-        const current = readQueue();
+        const current = readQueue(lang);
         if (!current.length) return;
+        const request = current[0];
         let serverResponded = false;
         try {
           const response = await fetch(`${API}/api/voice`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: current[0], user_id: userId }),
+            body: JSON.stringify({
+              text: request.text,
+              user_id: userId,
+              language: request.language,
+            }),
           });
           serverResponded = true;
           const data = await responseJson(response);
-          const remaining = readQueue().slice(1);
+          const remaining = readQueue(lang).slice(1);
           writeQueue(remaining);
-          setQueue(remaining);
           setOnline(true);
           setConnectionChecked(true);
           if (data.status === "needs_verification") {
-            setClarification({ utterance: current[0], question: data.question });
+            setClarification({ utterance: request.text, question: data.question });
           }
-          say(toReply(data, lang));
+          say(toReply(data, request.language), request.language);
           if (data.status === "awaiting_confirmation" || data.status === "needs_verification") {
             return;
           }
@@ -535,9 +514,17 @@ export default function App() {
           setOnline(serverResponded);
           setConnectionChecked(true);
           if (serverResponded) {
-            say({ kind: "error", title: t.couldNotSave, body: errorText(error, t), spoken: null });
+            const copy = COPY[request.language] || COPY.en;
+            say({
+              kind: "error",
+              title: copy.couldNotSave,
+              body: errorText(error, copy),
+              spoken: null,
+            }, request.language);
           } else {
-            say({ kind: "error", title: t.offline, body: t.offlineBody, spoken: null });
+            const copy = COPY[request.language] || COPY.en;
+            say({ kind: "error", title: copy.offline, body: copy.offlineBody, spoken: null },
+              request.language);
           }
           return;
         }
@@ -607,17 +594,27 @@ export default function App() {
     const userText = utterance.trim();
     setText("");
     appendChatMessage({ role: "user", text: userText });
+    const isClarification = Boolean(clarification);
     const requestText = clarification
       ? resolveClarification(clarification.utterance, userText)
       : userText;
     setClarification(null);
     setThinking(true);
-    if (readQueue().length) {
+    const queuedRequest = { text: requestText, language: lang };
+    const existingQueue = readQueue(lang);
+    if (existingQueue.length || !navigator.onLine) {
       try {
-        const nextQueue = [...readQueue(), requestText];
+        const nextQueue = isClarification
+          ? [queuedRequest, ...existingQueue]
+          : [...existingQueue, queuedRequest];
         writeQueue(nextQueue);
-        setQueue(nextQueue);
-        await flushQueue();
+        if (!navigator.onLine) {
+          setOnline(false);
+          setConnectionChecked(true);
+          say({ kind: "error", title: t.offline, spoken: t.savedWords, body: t.offlineBody });
+        } else {
+          await flushQueue();
+        }
       } finally {
         setThinking(false);
         sendInFlightRef.current = false;
@@ -629,7 +626,7 @@ export default function App() {
       const response = await fetch(`${API}/api/voice`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: requestText, user_id: userId }),
+        body: JSON.stringify({ text: requestText, user_id: userId, language: lang }),
       });
       serverResponded = true;
       const data = await responseJson(response);
@@ -646,9 +643,8 @@ export default function App() {
         say({ kind: "error", title: t.couldNotSave, body: errorText(error, t), spoken: null });
         return;
       }
-      const nextQueue = [...readQueue(), requestText];
+      const nextQueue = [...readQueue(lang), queuedRequest];
       writeQueue(nextQueue);
-      setQueue(nextQueue);
       setOnline(false);
       setConnectionChecked(true);
       say({
@@ -744,6 +740,10 @@ export default function App() {
   }
 
   function listen() {
+    if (!navigator.onLine) {
+      say({ kind: "info", title: t.voiceOffline, spoken: null });
+      return;
+    }
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
       say({ kind: "info", title: t.micUnavailable, spoken: null });
@@ -981,7 +981,9 @@ export default function App() {
               <span className="chat-author">
                 {message.role === "assistant" ? t.assistantName : t.you}
               </span>
-              <p>{message.text}</p>
+                        <p>{message.action
+                          ? toReply({ status: "awaiting_confirmation", action: message.action }, lang).title
+                          : message.text}</p>
               {message.image && (
                 <img className="chat-photo" src={message.image} alt={t.photoAlt} />
               )}
@@ -1119,7 +1121,7 @@ export default function App() {
                 </div>
                 {order.items.map((item, index) => (
                   <p key={`${item.product}-${index}`}>
-                    {localizedProduct(item.product, lang)}: {item.qty} {localizedUnit(item.unit, lang)}
+                    {localizedProduct(item.product, lang)}: {item.qty} {localizedUnit(item.unit, lang, item.qty)}
                   </p>
                 ))}
                 {order.status === "sent" && order.distributor_phone && (
@@ -1170,7 +1172,7 @@ export default function App() {
                     <div className="stock-meta">
                       <span className="stock-name">{localizedProduct(item.product, lang)}</span>
                       <span className="stock-quantity">
-                        {item.quantity} {localizedUnit(item.unit, lang)}
+                        {item.quantity} {localizedUnit(item.unit, lang, item.quantity)}
                       </span>
                     </div>
                     <div className="bar" aria-label={`${localizedProduct(item.product, lang)} ${t.chart}`}>
@@ -1246,12 +1248,12 @@ export default function App() {
                           {t.historyReasons[entry.reason] || entry.reason}
                           {": "}
                           {entry.change > 0 ? "+" : ""}
-                          {entry.change} {localizedUnit(entry.unit, lang)}
+                          {entry.change} {localizedUnit(entry.unit, lang, entry.change)}
                         </span>
                         <p>
                           {t.previousStock}: {entry.previous_quantity}{" "}
-                          {localizedUnit(entry.unit, lang)} → {t.currentStock}: {entry.quantity}{" "}
-                          {localizedUnit(entry.unit, lang)}
+                          {localizedUnit(entry.unit, lang, entry.quantity)} → {t.currentStock}: {entry.quantity}{" "}
+                          {localizedUnit(entry.unit, lang, entry.quantity)}
                         </p>
                       </li>
                     ))}
@@ -1473,6 +1475,7 @@ export default function App() {
 }
 
 function toReply(data, lang) {
+  const copy = COPY[lang] || COPY.en;
   if (data.status === "needs_verification") {
     return { kind: "question", title: data.question, body: "", spoken: data.question };
   }
@@ -1482,19 +1485,24 @@ function toReply(data, lang) {
     let title = action.preview;
     if (items.length) {
       if (action.kind === "receive") {
-        title = items.map((item) =>
-          `${COPY[lang]?.ordered || COPY.en.ordered} ${item.ordered ?? COPY[lang]?.noOpenOrder}, `
-          + `${COPY[lang]?.received || COPY.en.received} ${item.received}, `
-          + `${COPY[lang]?.short || COPY.en.short} ${item.short}: `
-          + localizedProduct(item.product, lang),
-        ).join("; ") + `. ${COPY[lang]?.confirmPrompt || COPY.en.confirmPrompt}`;
+        title = items.map((item) => {
+          const product = localizedProduct(item.product, lang);
+          const ordered = item.ordered ?? copy.noOpenOrder;
+          if (lang === "hi") {
+            return `ऑर्डर ${ordered}, मिले ${item.received}, कम ${item.short}: ${product}`;
+          }
+          if (lang === "te") {
+            return `ఆర్డర్ చేసినది ${ordered}, అందినది ${item.received}, తక్కువైనది ${item.short}: ${product}`;
+          }
+          return `Ordered ${ordered}, received ${item.received}, short ${item.short}: ${product}`;
+        }).join("; ") + `. ${copy.confirmPrompt}`;
       } else {
         const description = items.map((item) =>
-          `${item.qty}${item.unit ? ` ${localizedUnit(item.unit, lang)}` : ""} `
-          + localizedProduct(item.product, lang),
-        ).join(", ");
-        title = `${COPY[lang]?.verbs[action.kind] || COPY.en.verbs[action.kind] || action.kind} `
-          + `${description}. ${COPY[lang]?.confirmPrompt || COPY.en.confirmPrompt}`;
+          `${localizedProduct(item.product, lang)}: ${item.qty} `
+          + localizedUnit(item.unit, lang, item.qty),
+        ).join("; ");
+        const question = copy.actionQuestions[action.kind] || copy.actionQuestions.add;
+        title = `${question.replace("{items}", description)} ${copy.confirmPrompt}`;
       }
     }
     return {
@@ -1506,7 +1514,6 @@ function toReply(data, lang) {
     };
   }
   if (data.status === "answer") {
-    const copy = COPY[lang] || COPY.en;
     const answers = data.answers || [];
     if (!answers.length) {
       return { kind: "info", title: copy.noProducts, body: "", spoken: copy.noProducts };
@@ -1514,13 +1521,13 @@ function toReply(data, lang) {
     const lines = answers
       .map((answer) =>
         `${localizedProduct(answer.product, lang)}: ${answer.quantity} `
-        + `${localizedUnit(answer.unit, lang)} (${copy.stockStatus[answer.status] || answer.status || copy.stockStatus.ok})`,
+        + `${localizedUnit(answer.unit, lang, answer.quantity)} `
+        + `(${copy.stockStatus[answer.status] || answer.status || copy.stockStatus.ok})`,
       )
       .join("; ");
     const response = `${copy.stockResponse}: ${lines}`;
     return { kind: "info", title: response, body: "", spoken: response };
   }
-  const copy = COPY[lang] || COPY.en;
   if (data.status === "nothing_low") {
     return { kind: "info", title: copy.noLowStock, body: "", spoken: copy.noLowStock };
   }
@@ -1541,7 +1548,8 @@ function whatsappLink(order, lang) {
     te: "కిరాణా ఆర్డర్",
   };
   const lines = order.items.map((item) =>
-    `${localizedProduct(item.product, lang)}: ${item.qty} ${localizedUnit(item.unit, lang)}`,
+    `${localizedProduct(item.product, lang)}: ${item.qty} `
+    + localizedUnit(item.unit, lang, item.qty),
   );
   const text = `${labels[lang] || labels.en}\n${lines.join("\n")}`;
   const number = String(order.distributor_phone).replace(/\D/g, "");
@@ -1562,7 +1570,7 @@ function localizedProduct(product, lang) {
   return names[product]?.[lang] || product;
 }
 
-function localizedUnit(unit, lang) {
+function localizedUnit(unit, lang, quantity) {
   const names = {
     packet: { hi: "पैकेट", te: "ప్యాకెట్" },
     kg: { hi: "किलो", te: "కిలో" },
@@ -1574,5 +1582,31 @@ function localizedUnit(unit, lang) {
     box: { hi: "डिब्बा", te: "పెట్టె" },
     dozen: { hi: "दर्जन", te: "డజను" },
   };
-  return names[unit]?.[lang] || unit;
+  const localized = names[unit]?.[lang];
+  if (lang === "te" && quantity !== undefined && quantity !== 1) {
+    const plurals = {
+      packet: "ప్యాకెట్లు",
+      bottle: "సీసాలు",
+      box: "పెట్టెలు",
+      piece: "ముక్కలు",
+      kg: "కిలోలు",
+      g: "గ్రాములు",
+      l: "లీటర్లు",
+      ml: "మిల్లీలీటర్లు",
+    };
+    if (plurals[unit]) return plurals[unit];
+  }
+  if (localized) return localized;
+  if (lang === "en" && quantity !== undefined && quantity !== 1) {
+    return {
+      box: "boxes",
+      dozen: "dozen",
+      g: "g",
+      kg: "kg",
+      l: "l",
+      loaf: "loaves",
+      ml: "ml",
+    }[unit] || `${unit}s`;
+  }
+  return unit || "";
 }

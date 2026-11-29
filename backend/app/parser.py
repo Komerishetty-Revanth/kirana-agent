@@ -22,6 +22,7 @@ from .lang import (
     PROMPTS,
     UNIT_ALIASES,
     detect_language,
+    localized_product,
     to_ascii_digits,
 )
 
@@ -145,8 +146,9 @@ def _infer_product(tokens: list[str]) -> tuple[int, int, str] | None:
 def parse_utterance(
     text: str,
     known_products: Sequence[str] | None = None,
+    language: str | None = None,
 ) -> ParseResult:
-    language = detect_language(text)
+    language = language or detect_language(text)
     tokens = tokenize(text)
     intent = detect_intent(tokens)
     spans = _find_products(tokens, known_products or ())
@@ -202,7 +204,8 @@ def parse_utterance(
             None,
         )
         if untracked is not None:
-            result.question = prompts["untracked"].format(product=untracked.product)
+            result.question = prompts["untracked"].format(
+                product=localized_product(untracked.product, language))
 
     if intent == "unknown":
         if items and all(i.qty is None for i in items):
@@ -215,15 +218,18 @@ def parse_utterance(
     elif intent in STOCK_INTENTS:
         for item in items:
             if "missing_qty" in item.reasons:
-                result.question = prompts["need_qty"].format(product=item.product)
+                result.question = prompts["need_qty"].format(
+                    product=localized_product(item.product, language))
                 break
             if "unclear_qty" in item.reasons:
                 shown = " ".join(f"{v:g}" for v in item.options if v is not None)
                 result.question = prompts["unclear_qty"].format(
-                    options=shown.replace(" ", " or "), product=item.product)
+                    options=shown.replace(" ", " or "),
+                    product=localized_product(item.product, language))
                 break
             if "big_qty" in item.reasons:
-                result.question = prompts["big_qty"].format(qty=int(item.qty), product=item.product)
+                result.question = prompts["big_qty"].format(
+                    qty=int(item.qty), product=localized_product(item.product, language))
                 break
 
     return result

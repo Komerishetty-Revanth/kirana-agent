@@ -10,6 +10,7 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: undefined });
   Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value: undefined });
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
 });
 
 describe("Kirana Voice Stock", () => {
@@ -32,6 +33,40 @@ describe("Kirana Voice Stock", () => {
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "hi" } });
     expect(await screen.findByRole("heading", { name: "किराना स्टॉक" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "🎤 बोलने के लिए दबाएँ" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["en", "Tell me what you need…", "Send", "✔ Confirm",
+      "Add milk: 5 packets to stock? Review it, then choose Confirm, Edit, or Cancel."],
+    ["hi", "बताएं, आपको क्या करना है…", "भेजें", "✔ पुष्टि",
+      "क्या दूध: 5 पैकेट स्टॉक में जोड़ दूँ? देख लें, फिर पुष्टि, बदलाव या रद्द करें चुनें।"],
+    ["te", "మీకు ఏమి కావాలో చెప్పండి…", "పంపండి", "✔ నిర్ధారించండి",
+      "పాలు: 5 ప్యాకెట్లు స్టాక్‌లో చేర్చనా? చూసి, నిర్ధారించండి, మార్చండి లేదా రద్దు చేయండి."],
+  ])("previews and confirms an add request in %s", async (language, placeholder, sendLabel, confirmLabel, preview) => {
+    localStorage.setItem("kirana-lang", language);
+    const fetchMock = vi.fn(async (url, options) => {
+      if (url.endsWith("/api/voice") && options?.method === "POST") {
+        return { ok: true, json: async () => ({
+          status: "awaiting_confirmation",
+          action: {
+            id: 91, kind: "add", preview: "Add 5 packet milk",
+            payload: { items: [{ product: "milk", qty: 5, unit: "packet" }] },
+          },
+        }) };
+      }
+      return { ok: true, json: async () => [] };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    await userEvent.type(screen.getByPlaceholderText(placeholder), "milk add");
+    await userEvent.click(screen.getByRole("button", { name: sendLabel }));
+
+    expect(await screen.findByText(preview)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: confirmLabel })).toBeInTheDocument();
+    const voiceRequest = fetchMock.mock.calls.find(([url, options]) =>
+      url.endsWith("/api/voice") && options?.method === "POST");
+    expect(JSON.parse(voiceRequest[1].body).language).toBe(language);
   });
 
   it("shows confirm, edit and cancel for a pending action", async () => {
@@ -91,7 +126,9 @@ describe("Kirana Voice Stock", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByRole("button", { name: "✔ Confirm" })).toBeInTheDocument();
-    expect(screen.getByText("Add 4 packet milk. Say yes, edit, or cancel.")).toBeInTheDocument();
+    expect(screen.getByText(
+      "Add milk: 4 packets to stock? Review it, then choose Confirm, Edit, or Cancel.",
+    )).toBeInTheDocument();
     expect(voiceTexts).toEqual(["milk add", "milk add 4"]);
     expect(screen.getByText("milk add")).toBeInTheDocument();
     expect(screen.getByText("4", { selector: ".chat-message.user p" })).toBeInTheDocument();
@@ -115,14 +152,28 @@ describe("Kirana Voice Stock", () => {
 
   it("keeps a typed utterance in the offline queue", async () => {
     localStorage.setItem("kirana-lang", "en");
+    localStorage.setItem("kirana-last-stock", JSON.stringify([
+      { product: "rice", quantity: 8, reorder_level: 3, unit: "kg", status: "ok" },
+    ]));
     vi.stubGlobal("navigator", { ...navigator, onLine: false });
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    const fetchMock = vi.fn(async () => { throw new Error("offline"); });
+    vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     await waitFor(() => expect(screen.getByText(/Offline/)).toBeInTheDocument());
+    expect(await screen.findByText("rice")).toBeInTheDocument();
     expect(screen.getByText(/saved stock is shown/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "🎤 Tap to speak" }));
+    expect(screen.getByText("Voice may need internet in this browser. You can type while offline."))
+      .toBeInTheDocument();
     await userEvent.type(screen.getByPlaceholderText("Tell me what you need…"), "milk stock");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem("kirana-offline-queue"))).toEqual(["milk stock"]));
+    expect(JSON.parse(localStorage.getItem("kirana-offline-queue"))).toEqual([
+      { text: "milk stock", language: "en" },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining("/api/voice"),
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("sends queued utterances one at a time after reconnecting", async () => {
@@ -141,8 +192,34 @@ describe("Kirana Voice Stock", () => {
     await waitFor(() => expect(JSON.parse(localStorage.getItem("kirana-offline-queue"))).toEqual([]));
     const sentBodies = fetchMock.mock.calls
       .filter(([, options]) => options?.method === "POST")
-      .map(([, options]) => JSON.parse(options.body).text);
-    expect(sentBodies).toEqual(["milk stock", "rice stock"]);
+      .map(([, options]) => JSON.parse(options.body));
+    expect(sentBodies).toEqual([
+      { text: "milk stock", user_id: "shop-1", language: "en" },
+      { text: "rice stock", user_id: "shop-1", language: "en" },
+    ]);
+  });
+
+  it("keeps the original language for offline utterances after the UI language changes", async () => {
+    localStorage.setItem("kirana-lang", "hi");
+    localStorage.setItem("kirana-offline-queue", JSON.stringify([
+      { text: "milk add", language: "te" },
+    ]));
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+    const fetchMock = vi.fn(async (_url, options) => options?.method === "POST"
+      ? { ok: true, json: async () => ({
+        status: "needs_verification",
+        question: "పాలు ఎంత పరిమాణం కావాలి?",
+      }) }
+      : { ok: true, json: async () => [] });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+
+    window.dispatchEvent(new Event("online"));
+
+    expect(await screen.findByText("పాలు ఎంత పరిమాణం కావాలి?")).toBeInTheDocument();
+    const request = fetchMock.mock.calls.find(([, options]) => options?.method === "POST");
+    expect(JSON.parse(request[1].body)).toMatchObject({ text: "milk add", language: "te" });
+    expect(JSON.parse(localStorage.getItem("kirana-offline-queue"))).toEqual([]);
   });
 
   it("does not submit or answer a queued utterance twice when reconnect events overlap", async () => {
@@ -198,7 +275,7 @@ describe("Kirana Voice Stock", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByText(
-      "Current stock: milk: 5 packet (Low); rice: 8 kg (OK)",
+      "Current stock: milk: 5 packets (Low); rice: 8 kg (OK)",
     )).toBeInTheDocument();
   });
 
@@ -370,8 +447,8 @@ describe("Kirana Voice Stock", () => {
     })));
     render(<App />);
     await userEvent.click(await screen.findByRole("button", { name: "View history" }));
-    expect(await screen.findByText("Before: 5 packet → After: 3 packet")).toBeInTheDocument();
-    expect(screen.getByText("Removed / sale: -2 packet")).toBeInTheDocument();
+    expect(await screen.findByText("Before: 5 packets → After: 3 packets")).toBeInTheDocument();
+    expect(screen.getByText("Removed / sale: -2 packets")).toBeInTheDocument();
   });
 
   it("creates an item through the chat only after stock confirmation", async () => {
@@ -393,7 +470,7 @@ describe("Kirana Voice Stock", () => {
     expect(screen.queryByPlaceholderText("Product name")).not.toBeInTheDocument();
     await userEvent.type(screen.getByPlaceholderText("Tell me what you need…"), "add 10 bottles of mango juice");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
-    await screen.findByText(/Add 10 bottle mango juice/);
+    await screen.findByText("Add mango juice: 10 bottles to stock? Review it, then choose Confirm, Edit, or Cancel.");
     expect(fetchMock.mock.calls.some(([, options]) => options?.method === "POST"
       && options?.body?.includes("mango juice"))).toBe(true);
     expect(fetchMock.mock.calls.some(([url]) => url.includes("/api/actions/42/confirm"))).toBe(false);
@@ -571,7 +648,7 @@ describe("Kirana Voice Stock", () => {
     const whatsapp = await screen.findByRole("link", { name: "WhatsApp" });
     expect(whatsapp.getAttribute("href")).toContain("https://wa.me/9000000000?text=");
     expect(new URL(whatsapp.getAttribute("href")).searchParams.get("text"))
-      .toBe("Kirana order\nmilk: 4 packet");
+      .toBe("Kirana order\nmilk: 4 packets");
     expect(screen.getByText(/tap Send in WhatsApp/)).toBeInTheDocument();
   });
 });

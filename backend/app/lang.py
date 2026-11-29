@@ -114,7 +114,7 @@ MAX_SANE_QTY = 1000
 
 PROMPTS: dict[str, dict[str, str]] = {
     "en": {
-        "confirm": "{summary}. Say yes, edit, or cancel.",
+        "confirm": "{summary}. Review it, then choose Confirm, Edit, or Cancel.",
         "need_product": "Which product do you mean? Say its name and quantity; I’ll show the change before saving.",
         "need_qty": "How many {product}?",
         "untracked": "{product} isn’t in your stock yet. Add its opening stock before recording a sale.",
@@ -129,9 +129,9 @@ PROMPTS: dict[str, dict[str, str]] = {
         "no_low": "All stock is fine.",
     },
     "hi": {
-        "confirm": "{summary}। हाँ, बदलें या रद्द करें।",
+        "confirm": "{summary}। देखकर पुष्टि, बदलाव या रद्द करें चुनें।",
         "need_product": "कौन-सा सामान? नाम और मात्रा बताएं; सहेजने से पहले बदलाव दिखाऊँगा।",
-        "need_qty": "{product} कितने चाहिए?",
+        "need_qty": "{product} की कितनी मात्रा चाहिए?",
         "untracked": "{product} का स्टॉक सूची में नहीं है। बिक्री दर्ज करने से पहले उसका शुरुआती स्टॉक जोड़ें।",
         "unclear_qty": "{product} {options} में से कितने? एक नंबर बोलें।",
         "big_qty": "{qty} {product} ज़्यादा है। सही है?",
@@ -144,19 +144,19 @@ PROMPTS: dict[str, dict[str, str]] = {
         "no_low": "सारा स्टॉक ठीक है।",
     },
     "te": {
-        "confirm": "{summary}. Avunu, marchu, leka cancel?",
-        "need_product": "ఏ ఉత్పత్తి? పేరు, పరిమాణం చెప్పండి; సేవ్ చేసే ముందు మార్పు చూపిస్తాను.",
-        "need_qty": "{product} entha?",
-        "untracked": "{product} స్టాక్‌లో లేదు. అమ్మకం నమోదు చేయడానికి ముందు ప్రారంభ స్టాక్‌ను చేర్చండి.",
-        "unclear_qty": "{product} {options} lo edi? Oka number cheppandi.",
-        "big_qty": "{qty} {product} ekkuva. Correct aa?",
-        "unknown_intent": "Stock add cheyyala, sale ah, leka order ah?",
-        "done": "Ayyindi. {summary}",
-        "cancelled": "Cancel chesanu.",
-        "receive_preview": "Order {ordered}, vachindi {received}, takkuva {short}: {product}",
-        "unmatched": "open order ledu",
-        "low": "Takkuva stock: {names}",
-        "no_low": "Stock anni baagunnayi.",
+        "confirm": "{summary}. చూసి, నిర్ధారించండి, మార్చండి లేదా రద్దు చేయండి.",
+        "need_product": "ఏ వస్తువు కావాలి? పేరు, పరిమాణం చెప్పండి. సేవ్ చేసే ముందు మార్పును చూపిస్తాను.",
+        "need_qty": "{product} ఎంత కావాలి?",
+        "untracked": "{product} ఇంకా స్టాక్‌లో నమోదు కాలేదు. అమ్మకాన్ని నమోదు చేసే ముందు ప్రారంభ స్టాక్‌ను చేర్చండి.",
+        "unclear_qty": "{product}కు {options}లో ఏ పరిమాణం? దయచేసి ఒక సంఖ్య చెప్పండి.",
+        "big_qty": "{product}కు {qty} చాలా ఎక్కువగా ఉంది. దయచేసి పరిమాణం సరైనదో నిర్ధారించండి.",
+        "unknown_intent": "స్టాక్‌ను చేర్చాలా, అమ్మకాన్ని నమోదు చేయాలా, లేక ఆర్డర్ సిద్ధం చేయాలా?",
+        "done": "పూర్తయింది. {summary}",
+        "cancelled": "రద్దు చేశాను.",
+        "receive_preview": "ఆర్డర్ చేసినది {ordered}, అందినది {received}, తక్కువైనది {short}: {product}",
+        "unmatched": "బహిరంగ ఆర్డర్ లేదు",
+        "low": "తక్కువ స్టాక్: {names}",
+        "no_low": "అన్ని వస్తువుల స్టాక్ సరిపోతుంది.",
     },
 }
 
@@ -172,6 +172,16 @@ def to_ascii_digits(text: str) -> str:
         else:
             out.append(ch)
     return "".join(out)
+
+
+def localized_product(product: str, language: str) -> str:
+    if language == "en":
+        return product
+    script_range = (("ऀ", "ॿ") if language == "hi" else ("ఀ", "౿"))
+    for alias in PRODUCT_SYNONYMS.get(product.casefold(), []):
+        if any(script_range[0] <= char <= script_range[1] for char in alias):
+            return alias
+    return product
 
 
 def detect_language(text: str) -> str:

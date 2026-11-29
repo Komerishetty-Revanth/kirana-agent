@@ -159,6 +159,18 @@ def test_voice_stock_check_without_product_returns_full_inventory(client):
     ]
 
 
+def test_voice_uses_selected_interface_language_for_follow_up(client):
+    response = client.post("/api/voice", json={"text": "milk add", "language": "te"})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "needs_verification"
+    assert response.json()["question"] == "పాలు ఎంత కావాలి?"
+
+    hindi = client.post("/api/voice", json={"text": "milk add", "language": "hi"})
+    assert hindi.status_code == 200
+    assert "दूध" in hindi.json()["question"]
+
+
 def test_voice_add_matches_shop_catalogue_names_without_confusing_dairy_milk_with_milk(client):
     client.post("/api/products", json={
         "name": "Dairy Milk", "unit": "piece", "quantity": 0,
