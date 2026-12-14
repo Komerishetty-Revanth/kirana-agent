@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .parser import parse_utterance
 from .store import Store, StoreError
+from typing import Optional
 
 
 class VoiceIn(BaseModel):
@@ -44,9 +45,10 @@ class EditIn(BaseModel):
 
 class StockAdjustmentIn(BaseModel):
     product: str = Field(min_length=1, max_length=120)
-    quantity: float = Field(gt=0, le=1000)
+    quantity: float | None = None
     direction: Literal["add", "remove"]
     language: Literal["en", "hi", "te"] = "en"
+
 
     @field_validator("product")
     @classmethod
@@ -214,6 +216,8 @@ def stock_history(limit: int = Query(default=100, ge=1, le=500)):
 
 @app.post("/api/stock/adjust")
 def propose_stock_adjustment(body: StockAdjustmentIn):
+    if body.quantity is None:
+                return {"status": "error", "message": "Quantity is required."}
     return _run(
         store().propose_stock_adjustment,
         body.product,
@@ -221,7 +225,7 @@ def propose_stock_adjustment(body: StockAdjustmentIn):
         body.direction,
         body.language,
     )
-
+    
 
 @app.get("/api/stock/low")
 def low_stock():
