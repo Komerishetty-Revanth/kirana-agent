@@ -76,6 +76,15 @@ PRODUCT_SYNONYMS: dict[str, list[str]] = {
     "5 star": ["5 star", "five star", "fivestar", "5star"],
     "perk": ["perk", "peark"],
     "munch": ["munch"],
+    "minapapu": ["minapapu", "minapappu", "minapappu", "minapappulu", "minapappulu"],
+    "dal": ["dal", "pappu", "dall", "dhal", "dhalu", "pappulu", "dalulu"],
+    "chana dal": ["chana dal", "channadal", "chanadalulu", "chana pappu", "chana pappulu", "chana pappu"],
+    "toor dal": ["toor dal", "toordal", "toordalulu", "toor pappu", "toor pappulu", "toor pappu"],
+    "moong dal": ["moong dal", "moongdal", "moongdalulu", "moong pappu", "moong pappulu", "moong pappu"],
+    "urad dal": ["urad dal", "uraddal", "uraddalulu", "urad pappu", "urad pappulu", "urad pappu"],
+    "masoor dal": ["masoor dal", "masoordal", "masoordalulu", "masoor pappu", "masoor pappulu", "masoor pappu"],
+    
+             
 }
 
 # Intent keywords, checked in this priority order (first match wins).
