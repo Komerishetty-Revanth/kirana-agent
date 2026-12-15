@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from langsmith import unit
 from pydantic import BaseModel, Field, field_validator
 
 from .parser import parse_utterance
@@ -244,9 +245,12 @@ def suggest_orders():
 def create_distributor(body: DistributorIn):
     return {"id": _run(store().add_distributor, body.name, body.phone, body.payment_terms)}
 
+valid_units = {"grams", "kilograms", "liters", "milliliters", "pieces", "packs", "boxes", "bottles", "cartons"}
 
 @app.get("/api/categories")
-def categories():
+def categories(unit: str | None = None):
+    if unit in valid_units:
+        return {"status": "ok", "message": "how many"}
     return _read(store().categories)
 
 
