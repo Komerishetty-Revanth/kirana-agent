@@ -17,13 +17,12 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from langsmith import unit
 from pydantic import BaseModel, Field, field_validator
 
 from .parser import parse_utterance
 from .store import Store, StoreError
 from typing import Optional
-from lang import PROMPTS
+
 
 
 class VoiceIn(BaseModel):
