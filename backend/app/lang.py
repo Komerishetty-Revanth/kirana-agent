@@ -6,6 +6,7 @@ shop recordings; the parser only reads from them.
 """
 
 from __future__ import annotations
+from os import name
 
 # Number words -> value. Spelling variants are listed on purpose.
 NUMBER_WORDS: dict[str, int] = {
@@ -205,3 +206,11 @@ def detect_language(text: str) -> str:
     if words & HI_ROMAN_HINTS:
         return "hi"
     return "en"
+
+prompts = ["hii what is your name", "ni peru emi", "aapka naam kya hai", "Kaisai ho aap",
+           "Any issue with your order", "aapke order me koi samasya hai", "mee order lo samasya undi",
+           "how many items you want to order", "aap kitne items order karna chahte hai", "meeru entha items order cheyyali anukuntunnaru",
+           "any issue with your order", "aapke order me koi samasya hai", "mee order lo samasya undi", "how many items you want to order", 
+           "aap kitne items order karna chahte hai", "meeru entha items order cheyyali anukuntunnaru"  
+           ] 
+

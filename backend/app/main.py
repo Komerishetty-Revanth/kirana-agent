@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 from .parser import parse_utterance
 from .store import Store, StoreError
 from typing import Optional
+from lang import PROMPTS
 
 
 class VoiceIn(BaseModel):
@@ -36,6 +37,7 @@ class VoiceIn(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("Say or type a request.")
+        
         return value
 
 
@@ -309,4 +311,9 @@ def get_progress(user_id: str):
 @app.put("/api/progress/{user_id}/{step}")
 def save_progress(user_id: str, step: str, body: ProgressIn):
     _run(store().save_progress, user_id, step, body.data)
+    return {"ok": True}
+
+@app.delete("/api/progress/{user_id}/{step}")
+def delete_progress(user_id: str, step: str):
+    _run(store().delete_progress, user_id, step)
     return {"ok": True}
