@@ -246,20 +246,16 @@ def suggest_orders():
 def create_distributor(body: DistributorIn):
     return {"id": _run(store().add_distributor, body.name, body.phone, body.payment_terms)}
 
-valid_units = {"grams", "kilograms", "liters", "milliliters", "pieces", "packs", "boxes", "bottles", "cartons"}
+
 
 @app.get("/api/categories")
 def categories(unit: str | None = None):
-    if unit in valid_units:
-           return {"status": "ok", "message": "how many"}
     return _read(store().categories)
 
-Valid_stock = {"grams", "kilograms", "liters", "milliliters", "pieces", "packs", "boxes", "bottles", "cartons"}
 
 @app.post("/api/categories", status_code=201)
 def create_category(body: CategoryIn):
-    if body.unit not in Valid_stock:
-        return {"status": "error", "message": "Invalid unit."}
+    
     return {"id": _run(store().add_category, body.name, body.distributor_id)}
 
 
