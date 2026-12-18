@@ -47,7 +47,7 @@ class EditIn(BaseModel):
 
 class StockAdjustmentIn(BaseModel):
     product: str = Field(min_length=1, max_length=120)
-    quantity: float | None = None
+    quantity: float = Field(gt=0, le=100000)
     direction: Literal["add", "remove"]
     language: Literal["en", "hi", "te"] = "en"
 
@@ -218,8 +218,6 @@ def stock_history(limit: int = Query(default=100, ge=1, le=500)):
 
 @app.post("/api/stock/adjust")
 def propose_stock_adjustment(body: StockAdjustmentIn):
-    if body.quantity is None:
-                return {"status": "error", "message": "Quantity is required."}
     return _run(
         store().propose_stock_adjustment,
         body.product,
