@@ -15,7 +15,7 @@ import sqlite3
 from threading import RLock
 from typing import Any
 
-from matplotlib.pyplot import step
+
 
 from .lang import PROMPTS
 from .parser import ParseResult
@@ -614,18 +614,19 @@ class Store:
                 "updated_at = CURRENT_TIMESTAMP",
                 (user_id, step, json.dumps(data)))
 
-    def load_progress(self, user_id: str) -> dict[str, Any]:
-            def delete_progress(self, user_id: str, step: str) -> None:
-               if step not in STEPS:
-                 raise StoreError(f"Unknown step: {step}")
-            with self.conn:
-              self.conn.execute(
+    def delete_progress(self, user_id: str, step: str) -> None:
+        if step not in STEPS:
+            raise StoreError(f"Unknown step: {step}")
+        with self.conn:
+            self.conn.execute(
                 "DELETE FROM workflow_progress WHERE user_id = ? AND step = ?",
-                (user_id, step))    
-            rows = self.conn.execute(
+                (user_id, step))
+
+    def load_progress(self, user_id: str) -> dict[str, Any]:
+        rows = self.conn.execute(
             "SELECT step, data FROM workflow_progress WHERE user_id = ?", (user_id,)).fetchall()
-            saved = {r["step"]: json.loads(r["data"]) for r in rows}
-            return {"steps": [{"step": s, "done": s in saved, "data": saved.get(s)} for s in STEPS]}
+        saved = {r["step"]: json.loads(r["data"]) for r in rows}
+        return {"steps": [{"step": s, "done": s in saved, "data": saved.get(s)} for s in STEPS]}
 
 
 # ---------------------------------------------------------------- helpers
