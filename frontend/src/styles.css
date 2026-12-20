@@ -92,7 +92,7 @@ label { display: grid; gap: 4px; font-weight: 600; color: var(--muted); }
 .example-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 44px; border-radius: 999px; background: var(--green-soft); border-color: transparent; font-size: 1rem; }
 
-.composer { position: sticky; bottom: 92px; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 16px; background: var(--paper); padding: 4px 0; }
+.composer { position: sticky; bottom: 92px; display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; margin-top: 16px; background: var(--paper); padding: 4px 0; }
 .composer .primary { min-width: 84px; }
 .photo-preview { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .photo-preview img { width: 80px; height: 80px; object-fit: cover; border-radius: 10px; }

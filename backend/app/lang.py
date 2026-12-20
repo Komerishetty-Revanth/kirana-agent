@@ -7,7 +7,6 @@ shop recordings; the parser only reads from them.
 
 from __future__ import annotations
 
-
 # Number words -> value. Spelling variants are listed on purpose.
 NUMBER_WORDS: dict[str, int] = {
     # English
@@ -84,8 +83,6 @@ PRODUCT_SYNONYMS: dict[str, list[str]] = {
     "moong dal": ["moong dal", "moongdal", "moongdalulu", "moong pappu", "moong pappulu", "moong pappu"],
     "urad dal": ["urad dal", "uraddal", "uraddalulu", "urad pappu", "urad pappulu", "urad pappu"],
     "masoor dal": ["masoor dal", "masoordal", "masoordalulu", "masoor pappu", "masoor pappulu", "masoor pappu"],
-    
-             
 }
 
 # Intent keywords, checked in this priority order (first match wins).
@@ -206,11 +203,3 @@ def detect_language(text: str) -> str:
     if words & HI_ROMAN_HINTS:
         return "hi"
     return "en"
-
-prompts = ["hii what is your name", "ni peru emi", "aapka naam kya hai", "Kaisai ho aap",
-           "Any issue with your order", "aapke order me koi samasya hai", "mee order lo samasya undi",
-           "how many items you want to order", "aap kitne items order karna chahte hai", "meeru entha items order cheyyali anukuntunnaru",
-           "any issue with your order", "aapke order me koi samasya hai", "mee order lo samasya undi", "how many items you want to order", 
-           "aap kitne items order karna chahte hai", "meeru entha items order cheyyali anukuntunnaru"  
-           ] 
-
