@@ -142,3 +142,19 @@ def test_receive_against_open_order_is_confirmed_before_changes(store):
     assert store.conn.execute(
         "SELECT status FROM orders WHERE id = ?", (open_order["id"],)
     ).fetchone()["status"] == "received"
+
+
+
+def test_new_product_is_flagged_and_preview_warns_before_creation(store):
+    out = store.propose_from_parse(parse_utterance("5 packets of tea add"))
+    item = out["action"]["payload"]["items"][0]
+    assert item["product"] == "tea"
+    assert item["is_new"] is True
+    assert "NEW product" in out["action"]["preview"]
+    assert store.product_names().count("tea") == 0  # nothing created until confirm
+
+
+def test_known_product_is_not_flagged_as_new(store):
+    out = store.propose_from_parse(parse_utterance("2 kg rice add"))
+    assert out["action"]["payload"]["items"][0]["is_new"] is False
+    assert "NEW product" not in out["action"]["preview"]    

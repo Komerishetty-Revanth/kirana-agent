@@ -370,6 +370,10 @@ class Store:
                     "language": parsed.language}
 
         items = [{"product": i.product, "qty": i.qty, "unit": i.unit} for i in parsed.items]
+        known = {name.casefold() for name in self.product_names()}
+        for item in items:
+            item["is_new"] = item["product"].casefold() not in known
+        new_names = [item["product"] for item in items if item["is_new"]]
         if parsed.intent == "receive":
             items = self._match_received_items(items)
             summary = "; ".join(
@@ -383,6 +387,10 @@ class Store:
             )
         else:
             summary = _summary(parsed.intent, items)
+        if new_names:
+            # A product not yet in the catalogue is created only on confirm; say so first.
+            flag = "; ".join(prompts["new_product"].format(product=name) for name in new_names)
+            summary = f"{flag}. {summary}"
         preview = prompts["confirm"].format(summary=summary)
         action = self._propose(parsed.intent,
                                {"items": items, "language": parsed.language}, preview)
