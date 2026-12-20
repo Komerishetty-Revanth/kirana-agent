@@ -206,14 +206,12 @@ def test_chat_can_add_a_new_product_after_showing_a_confirmation_preview(client)
 
     assert pending["status"] == "awaiting_confirmation"
     assert pending["action"]["payload"]["items"] == [
-        {"product": "mango juice", "qty": 10, "unit": "bottle"},
+        {"product": "mango juice", "qty": 10, "unit": "bottle", "is_new": True},
     ]
-    assert "NEW PRODUCT" in pending["action"]["preview"]  
-    
+    assert "NEW product" in pending["action"]["preview"]
     assert client.get("/api/stock").json() == []
     assert client.post(f"/api/actions/{pending['action']['id']}/confirm").status_code == 200
     assert client.get("/api/stock").json()[0]["quantity"] == 10
-    
 
 
 def test_voice_order_request_suggests_low_stock_without_a_product_name(client):
