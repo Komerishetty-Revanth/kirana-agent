@@ -15,8 +15,6 @@ import sqlite3
 from threading import RLock
 from typing import Any
 
-
-
 from .lang import PROMPTS
 from .parser import ParseResult
 
@@ -352,8 +350,9 @@ class Store:
         """Turn a parse into an answer, a question, or a pending action to confirm."""
         prompts = PROMPTS[parsed.language]
         if parsed.question:
-             return {"status": "needs_verification", "question": parsed.question,
+            return {"status": "needs_verification", "question": parsed.question,
                     "intent": parsed.intent, "choices": _quantity_choices(parsed)}
+
         if parsed.intent == "order" and not parsed.items:
             action = self.suggest_orders(parsed.language)
             return {
