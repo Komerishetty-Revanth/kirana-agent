@@ -6,7 +6,7 @@ shop recordings; the parser only reads from them.
 """
 
 from __future__ import annotations
-from os import name
+
 
 # Number words -> value. Spelling variants are listed on purpose.
 NUMBER_WORDS: dict[str, int] = {
