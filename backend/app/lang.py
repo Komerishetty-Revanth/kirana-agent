@@ -107,7 +107,7 @@ INTENT_KEYWORDS: dict[str, list[str]] = {
     "check": ["entha", "enta", "undhi", "kitna", "kitne", "kitni", "stock",
               "unnayi", "unda", "ఎంత ఉంది", "కితనా", "कितना", "कितनी",
               "inventory", "how much", "how many", "check", "show",
-              "ఎంత", "ఉంది", "స్టాక్", "నిల్వ", "కితనా", "कितने", "स्टॉक",
+              "ఎంత", "ఉంది", "స్టాక్", "నిల్వ", "కితనా", "कितने", "స్టాక్",
               "भंडार"],
 }
 
@@ -132,6 +132,7 @@ PROMPTS: dict[str, dict[str, str]] = {
         "unclear_qty": "Did you say {options} {product}? Please say one number.",
         "big_qty": "{qty} {product} is a lot. Is that correct?",
         "unknown_intent": "Do you want to add stock, record a sale, or order?",
+        "new_product": "NEW product, not in your list yet: {product}",
         "done": "Done. {summary}",
         "cancelled": "Cancelled.",
         "receive_preview": "Ordered {ordered}, received {received}, short {short}: {product}",
@@ -147,6 +148,7 @@ PROMPTS: dict[str, dict[str, str]] = {
         "unclear_qty": "{product} {options} में से कितने? एक नंबर बोलें।",
         "big_qty": "{qty} {product} ज़्यादा है। सही है?",
         "unknown_intent": "स्टॉक जोड़ना है, बिक्री लिखनी है, या ऑर्डर देना है?",
+        "new_product": "नया सामान, अभी सूची में नहीं: {product}",
         "done": "हो गया। {summary}",
         "cancelled": "रद्द किया।",
         "receive_preview": "ऑर्डर {ordered}, मिले {received}, कम {short}: {product}",
@@ -162,6 +164,7 @@ PROMPTS: dict[str, dict[str, str]] = {
         "unclear_qty": "{product}కు {options}లో ఏ పరిమాణం? దయచేసి ఒక సంఖ్య చెప్పండి.",
         "big_qty": "{product}కు {qty} చాలా ఎక్కువగా ఉంది. దయచేసి పరిమాణం సరైనదో నిర్ధారించండి.",
         "unknown_intent": "స్టాక్‌ను చేర్చాలా, అమ్మకాన్ని నమోదు చేయాలా, లేక ఆర్డర్ సిద్ధం చేయాలా?",
+        "new_product": "కొత్త వస్తువు, ఇంకా జాబితాలో లేదు: {product}",
         "done": "పూర్తయింది. {summary}",
         "cancelled": "రద్దు చేశాను.",
         "receive_preview": "ఆర్డర్ చేసినది {ordered}, అందినది {received}, తక్కువైనది {short}: {product}",
