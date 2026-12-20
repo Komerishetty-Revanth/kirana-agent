@@ -352,9 +352,8 @@ class Store:
         """Turn a parse into an answer, a question, or a pending action to confirm."""
         prompts = PROMPTS[parsed.language]
         if parsed.question:
-            return {"status": "needs_verification", "question": parsed.question,
-                    "intent": parsed.intent}
-
+             return {"status": "needs_verification", "question": parsed.question,
+                    "intent": parsed.intent, "choices": _quantity_choices(parsed)}
         if parsed.intent == "order" and not parsed.items:
             action = self.suggest_orders(parsed.language)
             return {
@@ -656,3 +655,12 @@ def _language_for(action: dict[str, Any]) -> str:
 
 def _quantity_text(quantity: float) -> str:
     return f"{quantity:g}"
+
+
+def _quantity_choices(parsed: ParseResult) -> list[dict[str, Any]]:
+    """Tap-to-pick quantities when the user said something like '2 or 3 milk'."""
+    for item in parsed.items:
+        if "unclear_qty" in item.reasons:
+            values = sorted(value for value in item.options if value is not None)
+            return [{"label": _quantity_text(value), "value": value} for value in values]
+    return []

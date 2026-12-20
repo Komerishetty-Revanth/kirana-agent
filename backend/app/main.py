@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .parser import parse_utterance
 from .store import Store, StoreError
-from typing import Optional
+
 
 
 
