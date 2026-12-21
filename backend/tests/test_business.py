@@ -106,10 +106,9 @@ def test_cancelled_bill_changes_nothing(biz):
     assert biz.sales() == []
 
 
-    with pytest.raises(StoreError, match="not a sales, Khata or supplier action"):
-        biz.store.cancel_action(action["id"])
+def test_business_confirm_does_not_run_plain_stock_actions(biz):
     action = biz.store._propose("add", {"items": [{"product": "milk", "qty": 5}]}, "Add 5 milk")
-    with pytest.raises(StoreError, match="not a sales or Khata"):
+    with pytest.raises(StoreError, match="not a sales, Khata or supplier action"):
         biz.confirm(action["id"])
     assert stock(biz, "milk") == 10
 
@@ -147,4 +146,3 @@ def test_bills_and_khata_over_the_api(tmp_path, monkeypatch):
         assert statement["balance_paise"] == 4000
         assert client.get("/api/sales").json()[0]["total_paise"] == 5000
         assert client.get("/api/sales/summary").json()["bills"] == 1
-            
