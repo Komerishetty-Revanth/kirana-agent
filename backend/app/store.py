@@ -66,6 +66,20 @@ CREATE TABLE IF NOT EXISTS orders (
     items          TEXT NOT NULL,
     created_at     TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS product_aliases (
+    alias      TEXT PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS unit_conversions (
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    from_unit  TEXT NOT NULL,
+    factor     REAL NOT NULL CHECK (factor > 0),
+    PRIMARY KEY (product_id, from_unit)
+);
+CREATE TABLE IF NOT EXISTS product_expiry (
+    product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+    expires_on TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS workflow_progress (
     user_id    TEXT NOT NULL,
     step       TEXT NOT NULL,
@@ -196,13 +210,69 @@ class Store:
             )
         return int(cur.lastrowid)
 
-    def _product(self, name: str) -> sqlite3.Row | None:
+    def _exact_product(self, name: str) -> sqlite3.Row | None:
         return self.conn.execute(
             "SELECT p.*, c.distributor_id AS category_distributor_id "
             "FROM products p LEFT JOIN product_categories c ON c.id = p.category_id "
             "WHERE p.name = ?",
             (name,),
         ).fetchone()
+
+    def _product(self, name: str) -> sqlite3.Row | None:
+        """Find a product by its name, or by one of its aliases (case-insensitive)."""
+        row = self._exact_product(name)
+        if row is None:
+            row = self.conn.execute(
+                "SELECT p.*, c.distributor_id AS category_distributor_id "
+                "FROM product_aliases a JOIN products p ON p.id = a.product_id "
+                "LEFT JOIN product_categories c ON c.id = p.category_id "
+                "WHERE a.alias = ?",
+                (name.casefold(),),
+            ).fetchone()
+        return row
+
+    def canonical_name(self, name: str) -> str | None:
+        """The catalogue name for a product name or alias, or None if unknown."""
+        row = self._product(name)
+        return row["name"] if row is not None else None
+
+    def add_alias(self, alias: str, product: str) -> dict[str, Any]:
+        alias = alias.strip()
+        if not alias:
+            raise StoreError("Alias cannot be empty")
+        row = self._exact_product(product)
+        if row is None:
+            raise StoreError(f"{product} is not in the catalogue")
+        if self._exact_product(alias) is not None:
+            raise StoreError(f"{alias} is already a product name")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO product_aliases (alias, product_id) VALUES (?, ?) "
+                "ON CONFLICT(alias) DO UPDATE SET product_id = excluded.product_id",
+                (alias.casefold(), row["id"]),
+            )
+        return {"alias": alias.casefold(), "product": row["name"]}
+
+    def aliases(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT a.alias, p.name AS product FROM product_aliases a "
+            "JOIN products p ON p.id = a.product_id ORDER BY a.alias"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def to_base_quantity(self, name: str, qty: float, unit: str | None) -> tuple[float, str | None]:
+        """Convert a quantity in a configured unit (e.g. bag -> kg) to the product's own unit.
+        Units with no conversion are returned unchanged."""
+        row = self._product(name)
+        if row is None or not unit or unit == row["unit"]:
+            return qty, unit
+        conv = self.conn.execute(
+            "SELECT factor FROM unit_conversions WHERE product_id = ? AND from_unit = ?",
+            (row["id"], unit.casefold()),
+        ).fetchone()
+        if conv is None:
+            return qty, unit
+        return qty * conv["factor"], row["unit"]
 
     def check_stock(self, name: str) -> dict[str, Any]:
         row = self._product(name)
@@ -295,8 +365,10 @@ class Store:
         return products
 
     def product_names(self) -> list[str]:
+        """Names the voice parser should recognise: product names plus their aliases."""
         rows = self.conn.execute("SELECT name FROM products ORDER BY name").fetchall()
-        return [row["name"] for row in rows]
+        aliases = self.conn.execute("SELECT alias FROM product_aliases ORDER BY alias").fetchall()
+        return [row["name"] for row in rows] + [row["alias"] for row in aliases]
 
     def update_product(self, product_id: int, reorder_level: float,
                        distributor_id: int | None, category_id: int | None = None,
@@ -372,8 +444,13 @@ class Store:
             return {"status": "answer", "intent": "check", "answers": answers,
                     "language": parsed.language}
 
-        items = [{"product": i.product, "qty": i.qty, "unit": i.unit} for i in parsed.items]
-        known = {name.casefold() for name in self.product_names()}
+        items = []
+        for i in parsed.items:
+            name = self.canonical_name(i.product) or i.product
+            qty, unit = self.to_base_quantity(name, i.qty, i.unit)
+            items.append({"product": name, "qty": qty, "unit": unit})
+        known = {row["name"].casefold()
+                 for row in self.conn.execute("SELECT name FROM products")}
         for item in items:
             item["is_new"] = item["product"].casefold() not in known
         new_names = [item["product"] for item in items if item["is_new"]]
