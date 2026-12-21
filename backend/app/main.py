@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .parser import parse_utterance
+from .routes_business import router as business_router
 from .security import SHOP_AUTH, configured_token, max_body_bytes
 from .store import Store, StoreError
 
@@ -352,3 +353,4 @@ def delete_progress(user_id: str = UserIdPath, step: str = Path(max_length=40)):
 
 
 app.include_router(api)
+app.include_router(business_router)
