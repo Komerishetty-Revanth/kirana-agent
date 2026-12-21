@@ -83,7 +83,7 @@ def test_suggest_orders_is_a_pending_order_grouped_by_distributor(store):
     store.confirm_action(action["id"])
     orders = store.conn.execute("SELECT * FROM orders").fetchall()
     assert len(orders) == 1
-    assert orders[0]["status"] == "sent"
+    assert orders[0]["status"] == "placed"
 
 
 def test_stock_report_shapes_data_for_charts(store):
@@ -111,7 +111,7 @@ def test_receive_against_open_order_is_confirmed_before_changes(store):
     store.confirm_action(order["id"])
 
     open_order = store.conn.execute(
-        "SELECT * FROM orders WHERE status = 'sent' AND distributor_id IS NOT NULL LIMIT 1"
+        "SELECT * FROM orders WHERE status = 'placed' AND distributor_id IS NOT NULL LIMIT 1"
     ).fetchone()
     assert open_order is not None
 
@@ -121,7 +121,7 @@ def test_receive_against_open_order_is_confirmed_before_changes(store):
     assert qty(store, "milk") == 0
     assert store.conn.execute(
         "SELECT status FROM orders WHERE id = ?", (open_order["id"],)
-    ).fetchone()["status"] == "sent"
+    ).fetchone()["status"] == "placed"
 
     store.confirm_action(receive["action"]["id"])
     assert qty(store, "milk") == 18
@@ -144,7 +144,6 @@ def test_receive_against_open_order_is_confirmed_before_changes(store):
     ).fetchone()["status"] == "received"
 
 
-
 def test_new_product_is_flagged_and_preview_warns_before_creation(store):
     out = store.propose_from_parse(parse_utterance("5 packets of tea add"))
     item = out["action"]["payload"]["items"][0]
@@ -157,4 +156,4 @@ def test_new_product_is_flagged_and_preview_warns_before_creation(store):
 def test_known_product_is_not_flagged_as_new(store):
     out = store.propose_from_parse(parse_utterance("2 kg rice add"))
     assert out["action"]["payload"]["items"][0]["is_new"] is False
-    assert "NEW product" not in out["action"]["preview"]    
+    assert "NEW product" not in out["action"]["preview"]

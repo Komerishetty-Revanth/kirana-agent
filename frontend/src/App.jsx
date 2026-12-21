@@ -769,7 +769,7 @@ export default function App() {
                       </li>
                     ))}
                   </ul>
-                  {order.status === "sent" && order.distributor_phone && (
+                  {order.status === "placed" && order.distributor_phone && (
                     <>
                       <a className="whatsapp-button" target="_blank" rel="noreferrer" href={whatsappLink(order, lang)}>
                         {t.whatsapp}

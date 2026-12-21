@@ -1,5 +1,8 @@
 export const API = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
+// Shop access code. Empty when the server runs in open local mode.
+const SHOP_TOKEN = (import.meta.env.VITE_API_TOKEN || "").trim();
+
 function detailText(detail) {
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
@@ -32,10 +35,14 @@ async function readJson(response) {
 
 // One helper for every API call. Network failures surface as TypeError.
 export async function api(path, { method = "GET", body } = {}) {
-  const init = { method };
+  const headers = {};
+  const init = { method, headers };
   if (body !== undefined) {
-    init.headers = { "Content-Type": "application/json" };
+    headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
+  }
+  if (SHOP_TOKEN) {
+    headers.Authorization = `Bearer ${SHOP_TOKEN}`;
   }
   return readJson(await fetch(`${API}${path}`, init));
 }

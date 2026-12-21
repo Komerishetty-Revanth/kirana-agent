@@ -280,8 +280,8 @@ describe("stock, orders and shop tabs", () => {
     startShop();
     mockApi({
       "GET /api/orders": [
-        { id: 1, distributor_name: "Sri Lakshmi Traders", distributor_phone: "9100000001", status: "sent", items: [{ product: "milk", qty: 10, unit: "packet" }] },
-        { id: 2, distributor_name: "No phone", distributor_phone: null, status: "sent", items: [{ product: "rice", qty: 5, unit: "kg" }] },
+        { id: 1, distributor_name: "Sri Lakshmi Traders", distributor_phone: "9100000001", status: "placed", items: [{ product: "milk", qty: 10, unit: "packet" }] },
+        { id: 2, distributor_name: "No phone", distributor_phone: null, status: "placed", items: [{ product: "rice", qty: 5, unit: "kg" }] },
       ],
     });
     render(<App />);

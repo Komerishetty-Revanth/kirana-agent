@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS stock_movements (
 CREATE TABLE IF NOT EXISTS orders (
     id             INTEGER PRIMARY KEY,
     distributor_id INTEGER REFERENCES distributors(id),
-    status         TEXT NOT NULL DEFAULT 'sent',
+    status         TEXT NOT NULL DEFAULT 'placed',
     items          TEXT NOT NULL,
     created_at     TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -105,6 +105,9 @@ class Store:
             "INSERT OR IGNORE INTO product_distributors (product_id, distributor_id) "
             "SELECT id, distributor_id FROM products WHERE distributor_id IS NOT NULL"
         )
+        # Orders were once stored as 'sent', which suggested they had been sent to the
+        # distributor. Nothing is sent from here, so the status is now 'placed'.
+        self.conn.execute("UPDATE orders SET status = 'placed' WHERE status = 'sent'")
 
     # ------------------------------------------------------------------ catalogue
     def add_distributor(self, name: str, phone: str | None = None,
@@ -576,7 +579,7 @@ class Store:
         order_ids = []
         for dist, items in groups.items():
             cur = self.conn.execute(
-                "INSERT INTO orders (distributor_id, status, items) VALUES (?, 'sent', ?)",
+                "INSERT INTO orders (distributor_id, status, items) VALUES (?, 'placed', ?)",
                 (dist, json.dumps(items)))
             order_ids.append(int(cur.lastrowid))
         return {"orders": order_ids}
