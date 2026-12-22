@@ -29,6 +29,9 @@ from .parser import parse_utterance
 from .routes_business import router as business_router
 from .security import SHOP_AUTH, configured_token, max_body_bytes
 from .store import Store, StoreError
+from .routes_business import get_business
+from .routes_business import router as business_router
+from .voice_business import BUSINESS_KINDS, handle_business_voice
 
 log = logging.getLogger("kirana.api")
 
@@ -224,26 +227,40 @@ def health():
 
 
 @api.post("/api/voice")
-def voice(body: VoiceIn):
+def voice(body: VoiceIn, request: Request):
+    biz = get_business(request)
     with store().lock:
-        parsed = parse_utterance(body.text, store().product_names(), body.language)
-        result = _run(store().propose_from_parse, parsed)
+        handled = handle_business_voice(biz, body.text, body.language)
+        if handled is not None:
+            result = handled
+        else:
+            parsed = parse_utterance(body.text, store().product_names(), body.language)
+            result = _run(store().propose_from_parse, parsed)
     result["heard"] = body.text
     return result
 
 
 @api.post("/api/actions/{action_id}/confirm")
-def confirm(action_id: int):
+def confirm(action_id: int, request: Request):
+    kind = _run(store().get_action, action_id)["kind"]
+    if kind in BUSINESS_KINDS:
+        return _run(get_business(request).confirm, action_id)
     return _run(store().confirm_action, action_id)
 
 
 @api.post("/api/actions/{action_id}/edit")
 def edit(action_id: int, body: EditIn):
+    kind = _run(store().get_action, action_id)["kind"]
+    if kind in BUSINESS_KINDS:
+        raise HTTPException(status_code=400, detail="Cancel this and say it again to change it.")
     return _run(store().edit_action, action_id, body.item_index, body.qty)
 
 
 @api.post("/api/actions/{action_id}/cancel")
-def cancel(action_id: int):
+def cancel(action_id: int, request: Request):
+    kind = _run(store().get_action, action_id)["kind"]
+    if kind in BUSINESS_KINDS:
+        return _run(get_business(request).cancel, action_id)
     return _run(store().cancel_action, action_id)
 
 
