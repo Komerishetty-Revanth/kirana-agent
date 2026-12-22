@@ -1,7 +1,18 @@
 export const API = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
-// Shop access code. Empty when the server runs in open local mode.
-const SHOP_TOKEN = (import.meta.env.VITE_API_TOKEN || "").trim();
+const SHOP_TOKEN_KEY = "kirana.shopToken";
+
+function storedShopToken() {
+  if (typeof sessionStorage === "undefined") return "";
+  return (sessionStorage.getItem(SHOP_TOKEN_KEY) || "").trim();
+}
+
+function requestShopToken() {
+  if (typeof window === "undefined" || typeof window.prompt !== "function") return "";
+  const token = (window.prompt("Enter the shop access code") || "").trim();
+  if (token) sessionStorage.setItem(SHOP_TOKEN_KEY, token);
+  return token;
+}
 
 function detailText(detail) {
   if (typeof detail === "string") return detail;
@@ -35,16 +46,28 @@ async function readJson(response) {
 
 // One helper for every API call. Network failures surface as TypeError.
 export async function api(path, { method = "GET", body } = {}) {
-  const headers = {};
-  const init = { method, headers };
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    init.body = JSON.stringify(body);
+  let retryAfterUnauthorized = true;
+
+  while (true) {
+    const headers = {};
+    const init = { method, headers };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+    const token = storedShopToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const response = await fetch(`${API}${path}`, init);
+    if (response.status === 401 && retryAfterUnauthorized) {
+      retryAfterUnauthorized = false;
+      sessionStorage.removeItem(SHOP_TOKEN_KEY);
+      const suppliedToken = requestShopToken();
+      if (!suppliedToken) return readJson(response);
+      continue;
+    }
+    return readJson(response);
   }
-  if (SHOP_TOKEN) {
-    headers.Authorization = `Bearer ${SHOP_TOKEN}`;
-  }
-  return readJson(await fetch(`${API}${path}`, init));
 }
 
 export const isNetworkError = (error) => error instanceof TypeError;

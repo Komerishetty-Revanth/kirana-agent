@@ -143,6 +143,11 @@ UserIdPath = Path(min_length=1, max_length=64, pattern=USER_ID_PATTERN)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if configured_token() is None:
+        host_bind = os.getenv("HOST_BIND", "127.0.0.1").strip().lower()
+        if host_bind not in {"127.0.0.1", "localhost", "::1"}:
+            raise RuntimeError(
+                "KIRANA_API_TOKEN must be set when HOST_BIND exposes the API beyond loopback."
+            )
         log.warning(
             "KIRANA_API_TOKEN is not set. The API is open to anyone who can reach it. "
             "Set the token before using it on a shared network."
