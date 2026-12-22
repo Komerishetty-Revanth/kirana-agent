@@ -205,10 +205,10 @@ export function rupees(paise) {
   return `${sign}Rs ${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
-// Rupee text ("25.50") to a number. An empty box is NaN ("no value"), not zero.
+// Rupee text ("25.50") to whole paise on the server side is done by the API; the screen sends rupees.
 export const toNumber = (text) => {
   const trimmed = String(text ?? "").trim();
-  if (trimmed === "") return NaN;
+  if (trimmed === "") return NaN; // an empty box is "no value", not zero
   const value = Number(trimmed);
   return Number.isFinite(value) ? value : NaN;
 };

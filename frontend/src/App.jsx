@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import BusinessScreen from "./BusinessScreen.jsx";
 import "./styles.css";
 import { COPY, LANGS, fill } from "./copy.js";
 import { api, errorText, isNetworkError } from "./api.js";
+import BusinessScreen from "./BusinessScreen.jsx";
 import {
   buildReply,
   localizedProduct,
@@ -25,8 +25,9 @@ import {
   Stepper,
   StockBar,
 } from "./components.jsx";
+
 const STEP_KEYS = ["check", "add", "order", "receive", "sell"];
-const TABS = ["home", "stock ", "orders", "shop"];
+const TABS = ["home", "stock", "sales", "orders", "shop"];
 const TAB_ICONS = { home: "🏠", stock: "📦", sales: "💰", orders: "🧾", shop: "⚙️" };
 const PHOTO_LIMIT = 8 * 1024 * 1024;
 
@@ -665,7 +666,8 @@ export default function App() {
             </form>
           </section>
         )}
-      {tab === "sales" && <BusinessScreen lang={lang} />}
+
+        {tab === "sales" && <BusinessScreen lang={lang} />}
         {tab === "stock" && (
           <section className="stock-screen" aria-label={t.stockTitle}>
             <h2>{t.stockTitle}</h2>

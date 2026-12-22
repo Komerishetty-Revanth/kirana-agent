@@ -25,13 +25,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from . import audit
 from .parser import parse_utterance
-from .routes_business import router as business_router
-from .security import SHOP_AUTH, configured_token, max_body_bytes
-from .store import Store, StoreError
 from .routes_business import get_business
 from .routes_business import router as business_router
 from .voice_business import BUSINESS_KINDS, handle_business_voice
+from .security import SHOP_AUTH, configured_token, max_body_bytes
+from .store import Store, StoreError
 
 log = logging.getLogger("kirana.api")
 
@@ -240,12 +240,17 @@ def voice(body: VoiceIn, request: Request):
     return result
 
 
+def _confirm_any(request: Request, action_id: int) -> Any:
+    kind = store().get_action(action_id)["kind"]
+    if kind in BUSINESS_KINDS:
+        return get_business(request).confirm(action_id)
+    return store().confirm_action(action_id)
+
+
 @api.post("/api/actions/{action_id}/confirm")
 def confirm(action_id: int, request: Request):
-    kind = _run(store().get_action, action_id)["kind"]
-    if kind in BUSINESS_KINDS:
-        return _run(get_business(request).confirm, action_id)
-    return _run(store().confirm_action, action_id)
+    return _run(audit.perform, store(), action_id, "confirm",
+                lambda: _confirm_any(request, action_id))
 
 
 @api.post("/api/actions/{action_id}/edit")
@@ -257,11 +262,9 @@ def edit(action_id: int, body: EditIn):
 
 
 @api.post("/api/actions/{action_id}/cancel")
-def cancel(action_id: int, request: Request):
-    kind = _run(store().get_action, action_id)["kind"]
-    if kind in BUSINESS_KINDS:
-        return _run(get_business(request).cancel, action_id)
-    return _run(store().cancel_action, action_id)
+def cancel(action_id: int):
+    return _run(audit.perform, store(), action_id, "cancel",
+                lambda: store().cancel_action(action_id))
 
 
 @api.get("/api/stock")

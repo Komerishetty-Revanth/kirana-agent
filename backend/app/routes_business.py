@@ -15,6 +15,7 @@ from typing import Any, Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
+from . import audit
 from .business import Business
 from .security import SHOP_AUTH
 from .store import StoreError
@@ -204,12 +205,14 @@ def propose_bill(body: BillIn, biz: Business = Depends(get_business)):
 
 @router.post("/api/business/actions/{action_id}/confirm")
 def confirm_business_action(action_id: int, biz: Business = Depends(get_business)):
-    return _call(biz, biz.confirm, action_id)
+    return _call(biz, audit.perform, biz.store, action_id, "confirm",
+                 lambda: biz.confirm(action_id))
 
 
 @router.post("/api/business/actions/{action_id}/cancel")
 def cancel_business_action(action_id: int, biz: Business = Depends(get_business)):
-    return _call(biz, biz.store.cancel_action, action_id)
+    return _call(biz, audit.perform, biz.store, action_id, "cancel",
+                 lambda: biz.store.cancel_action(action_id))
 
 
 # ------------------------------------------------------------------ sales, reports
@@ -243,3 +246,9 @@ def top_products(days: int = Query(default=30, ge=1, le=365),
 @router.get("/api/reports/slow-moving")
 def slow_moving(days: int = Query(default=30, ge=1, le=365), biz: Business = Depends(get_business)):
     return _call(biz, biz.slow_moving, days)
+
+
+# ------------------------------------------------------------------ audit
+@router.get("/api/audit")
+def audit_log(limit: int = Query(default=100, ge=1, le=500), biz: Business = Depends(get_business)):
+    return _call(biz, audit.recent, biz.store, limit)

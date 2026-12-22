@@ -15,7 +15,7 @@ export const COPY = {
     back: "Back",
     examplesTitle: "Say things like",
     examples: ["milk 20 packets add", "show stock", "sold 2 milk", "received 18 milk", "order low stock"],
-    tabs: { home: "Home", stock: "Stock", orders: "Orders", shop: "Shop" },
+    tabs: { home: "Home", stock: "Stock", sales: "Sales", orders: "Orders", shop: "Shop" },
     steps: { check: "Check stock", add: "Add stock", order: "Order", receive: "Receive stock", sell: "Record sale" },
     stepHints: {
       add: "Say or type: “milk 20 packets add”",
@@ -96,7 +96,7 @@ export const COPY = {
     back: "वापस",
     examplesTitle: "ऐसे बोलें",
     examples: ["दूध 20 पैकेट जोड़ो", "स्टॉक दिखाओ", "दूध 2 बिका", "दूध 18 मिला", "कम स्टॉक का ऑर्डर बनाओ"],
-    tabs: { home: "होम", stock: "स्टॉक", orders: "ऑर्डर", shop: "दुकान" },
+    tabs: { home: "होम", stock: "स्टॉक", sales: "बिक्री", orders: "ऑर्डर", shop: "दुकान" },
     steps: { check: "स्टॉक देखें", add: "स्टॉक जोड़ें", order: "ऑर्डर बनाएं", receive: "माल मिला", sell: "बिक्री दर्ज करें" },
     stepHints: {
       add: "बोलें या लिखें: “दूध 20 पैकेट जोड़ो”",
@@ -177,7 +177,7 @@ export const COPY = {
     back: "వెనక్కి",
     examplesTitle: "ఇలా చెప్పండి",
     examples: ["పాలు 20 ప్యాకెట్లు చేర్చు", "స్టాక్ చూపించు", "పాలు 2 అమ్మేశాను", "పాలు 18 వచ్చాయి", "తక్కువ స్టాక్ ఆర్డర్ చేయి"],
-    tabs: { home: "హోమ్", stock: "స్టాక్", orders: "ఆర్డర్లు", shop: "దుకాణం" },
+    tabs: { home: "హోమ్", stock: "స్టాక్", sales: "అమ్మకం", orders: "ఆర్డర్లు", shop: "దుకాణం" },
     steps: { check: "స్టాక్ చూడు", add: "స్టాక్ చేర్చు", order: "ఆర్డర్ చేయి", receive: "సరుకు వచ్చింది", sell: "అమ్మకం నమోదు" },
     stepHints: {
       add: "చెప్పండి: “పాలు 20 ప్యాకెట్లు చేర్చు”",
