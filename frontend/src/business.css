@@ -1,0 +1,63 @@
+/* Sales screen. Loaded with BusinessScreen.jsx. */
+
+/* The bottom bar now has five tabs. */
+.bottom-nav { grid-template-columns: repeat(5, 1fr); }
+.bottom-nav button { font-size: 0.85rem; }
+
+.biz-screen { padding: 12px 12px 96px; }
+.biz-screen > h2 { margin: 4px 0 10px; }
+
+.biz-sections { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+.biz-sections button {
+  min-height: 48px; padding: 0 14px; border-radius: 10px; white-space: nowrap;
+  border: 2px solid var(--line); background: #fff; font-weight: 700;
+}
+.biz-sections button.active {
+  background: var(--green-soft); border-color: var(--green); color: var(--green-dark);
+}
+
+.biz-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: stretch; }
+.biz-form input,
+.biz-form select {
+  min-height: 48px; font-size: 1rem; padding: 8px 10px; flex: 1 1 140px;
+  border: 2px solid var(--line); border-radius: 10px; background: #fff;
+}
+.biz-form button,
+.biz-actions button,
+.biz-list button,
+.biz-panel > button {
+  min-height: 48px; padding: 0 14px; border-radius: 10px;
+  border: 2px solid var(--line); background: #fff; font-weight: 700;
+}
+.biz-form button.primary,
+.biz-actions button.primary,
+.biz-panel > button.primary {
+  background: var(--green); border-color: var(--green); color: #fff;
+}
+.biz-list button.active { background: var(--green-soft); border-color: var(--green); }
+.biz-list button:disabled,
+.biz-actions button:disabled,
+.biz-panel > button:disabled { opacity: 0.5; }
+
+.biz-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.biz-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+}
+.biz-dues li { flex-wrap: wrap; }
+.biz-dues li > div:last-child { flex: 1 1 100%; }
+
+.biz-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; margin: 10px 0;
+}
+.biz-card h3 { margin: 0 0 6px; }
+.biz-reports { display: grid; gap: 4px; }
+.biz-reports p { margin: 4px 0; }
+
+.biz-proposal {
+  border: 2px solid var(--green); border-radius: 12px; padding: 12px;
+  background: var(--green-soft); margin: 12px 0;
+}
+.biz-preview { font-size: 1.05rem; font-weight: 600; margin: 0 0 10px; }
+.biz-actions { display: flex; gap: 10px; flex-wrap: wrap; }

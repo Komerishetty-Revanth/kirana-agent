@@ -1,0 +1,723 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import "./business.css";
+import { api, errorText } from "./api.js";
+import { COPY } from "./copy.js";
+import { BIZ, rupees, toNumber } from "./businessCopy.js";
+
+const SECTIONS = ["bill", "khata", "dues", "reports", "settings"];
+
+// Shared text for this screen and the shop-wide error messages in the current language.
+const LangContext = createContext({ b: BIZ.en, t: COPY.en });
+const useLang = () => useContext(LangContext);
+
+export default function BusinessScreen({ lang }) {
+  const value = { b: BIZ[lang] || BIZ.en, t: COPY[lang] || COPY.en };
+  const [section, setSection] = useState("bill");
+  const { b } = value;
+  return (
+    <LangContext.Provider value={value}>
+      <section className="biz-screen" aria-label={b.title}>
+        <h2>{b.title}</h2>
+        <div className="biz-sections" role="group" aria-label={b.title}>
+          {SECTIONS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={section === key ? "active" : ""}
+              aria-pressed={section === key}
+              onClick={() => setSection(key)}
+            >
+              {b.sections[key]}
+            </button>
+          ))}
+        </div>
+        {section === "bill" && <BillPanel />}
+        {section === "khata" && <KhataPanel />}
+        {section === "dues" && <DuesPanel />}
+        {section === "reports" && <ReportsPanel />}
+        {section === "settings" && <SettingsPanel />}
+      </section>
+    </LangContext.Provider>
+  );
+}
+
+// Loads one GET path. Pass null to load nothing yet.
+function useData(path) {
+  const { t } = useLang();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const reload = useCallback(async () => {
+    if (!path) return;
+    try {
+      setError("");
+      setData(await api(path));
+    } catch (err) {
+      setError(errorText(err, t));
+    }
+  }, [path, t]);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  return { data, error, reload };
+}
+
+// Error text for a failed request, in the current language.
+function useFail() {
+  const { t } = useLang();
+  return useCallback((err) => errorText(err, t), [t]);
+}
+
+function Notice({ text, kind = "" }) {
+  if (!text) return null;
+  return <p className={`notice ${kind}`.trim()} role={kind === "error" ? "alert" : "status"}>{text}</p>;
+}
+
+// Confirm / cancel card for a pending bill, payment or supplier payment.
+function ProposalCard({ action, onDone, onError }) {
+  const { b } = useLang();
+  const fail = useFail();
+  const [busy, setBusy] = useState(false);
+
+  const run = async (kind) => {
+    setBusy(true);
+    try {
+      if (kind === "confirm") {
+        const result = await api(`/api/business/actions/${action.id}/confirm`, { method: "POST" });
+        onDone(result, "saved");
+      } else {
+        await api(`/api/business/actions/${action.id}/cancel`, { method: "POST" });
+        onDone(null, "cancelled");
+      }
+    } catch (err) {
+      onError(fail(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="biz-proposal" role="group" aria-label={b.confirm}>
+      <p className="biz-preview">{action.preview}</p>
+      <div className="biz-actions">
+        <button type="button" className="primary" disabled={busy} onClick={() => run("confirm")}>
+          {b.confirm}
+        </button>
+        <button type="button" disabled={busy} onClick={() => run("cancel")}>
+          {b.cancel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ bill
+function BillPanel() {
+  const { b } = useLang();
+  const fail = useFail();
+  const products = useData("/api/products");
+  const customers = useData("/api/customers");
+  const [product, setProduct] = useState("");
+  const [qty, setQty] = useState("");
+  const [price, setPrice] = useState("");
+  const [lines, setLines] = useState([]);
+  const [discount, setDiscount] = useState("");
+  const [mode, setMode] = useState("cash");
+  const [customerId, setCustomerId] = useState("");
+  const [paidNow, setPaidNow] = useState("");
+  const [proposal, setProposal] = useState(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const addLine = (event) => {
+    event.preventDefault();
+    const quantity = toNumber(qty);
+    if (!product) {
+      setError(b.pickProduct);
+      return;
+    }
+    if (!(quantity > 0)) {
+      setError(b.needQty);
+      return;
+    }
+    const line = { product, qty: quantity };
+    const unitPrice = toNumber(price);
+    if (!Number.isNaN(unitPrice)) line.price = unitPrice;
+    setLines((current) => [...current, line]);
+    setQty("");
+    setPrice("");
+    setError("");
+  };
+
+  const review = async () => {
+    if (!lines.length) return;
+    setError("");
+    setMessage("");
+    try {
+      const result = await api("/api/bills", {
+        method: "POST",
+        body: {
+          lines,
+          discount: toNumber(discount) || 0,
+          payment_mode: mode,
+          customer_id: customerId ? Number(customerId) : null,
+          paid: mode === "credit" ? toNumber(paidNow) || 0 : null,
+        },
+      });
+      setProposal(result.action);
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  const finish = (result, outcome) => {
+    setProposal(null);
+    if (outcome === "saved") {
+      setLines([]);
+      setDiscount("");
+      setPaidNow("");
+      setMessage(b.saved);
+    } else {
+      setMessage(b.cancelled);
+    }
+  };
+
+  return (
+    <div className="biz-panel">
+      <form className="biz-form" onSubmit={addLine}>
+        <select aria-label={b.product} value={product} onChange={(e) => setProduct(e.target.value)}>
+          <option value="">—</option>
+          {(products.data || []).map((p) => (
+            <option key={p.id} value={p.name}>{p.name}</option>
+          ))}
+        </select>
+        <input aria-label={b.qty} inputMode="decimal" placeholder={b.qty} value={qty}
+          onChange={(e) => setQty(e.target.value)} />
+        <input aria-label={b.price} inputMode="decimal" placeholder={b.price} value={price}
+          onChange={(e) => setPrice(e.target.value)} />
+        <button type="submit">{b.addLine}</button>
+      </form>
+
+      <h3>{b.lines}</h3>
+      {lines.length === 0 && <p>{b.noLines}</p>}
+      <ul className="biz-list">
+        {lines.map((line, index) => (
+          <li key={`${line.product}-${index}`}>
+            <span>{line.qty} {line.product}{line.price !== undefined ? ` @ ${line.price}` : ""}</span>
+            <button type="button" onClick={() => setLines((current) => current.filter((_, i) => i !== index))}>
+              {b.remove}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="biz-form">
+        <input aria-label={b.discount} inputMode="decimal" placeholder={b.discount} value={discount}
+          onChange={(e) => setDiscount(e.target.value)} />
+        <select aria-label={b.payment} value={mode} onChange={(e) => setMode(e.target.value)}>
+          <option value="cash">{b.cash}</option>
+          <option value="upi">{b.upi}</option>
+          <option value="credit">{b.credit}</option>
+        </select>
+        <select aria-label={b.customer} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+          <option value="">—</option>
+          {(customers.data || []).map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        {mode === "credit" && (
+          <input aria-label={b.paidNow} inputMode="decimal" placeholder={b.paidNow} value={paidNow}
+            onChange={(e) => setPaidNow(e.target.value)} />
+        )}
+      </div>
+
+      <button type="button" className="primary" disabled={!lines.length} onClick={review}>
+        {b.reviewBill}
+      </button>
+
+      <Notice text={error} kind="error" />
+      <Notice text={message} />
+      {proposal && <ProposalCard action={proposal} onDone={finish} onError={setError} />}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ khata
+function KhataPanel() {
+  const { b } = useLang();
+  const fail = useFail();
+  const customers = useData("/api/customers");
+  const [selected, setSelected] = useState(null);
+  const statement = useData(selected ? `/api/customers/${selected}/statement` : null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [proposal, setProposal] = useState(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const addCustomer = async (event) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError(b.customerName);
+      return;
+    }
+    setError("");
+    try {
+      await api("/api/customers", {
+        method: "POST",
+        body: { name: name.trim(), phone: phone.trim() || null },
+      });
+      setName("");
+      setPhone("");
+      setMessage(b.saved);
+      customers.reload();
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  const takePayment = async () => {
+    const value = toNumber(amount);
+    if (!selected) {
+      setError(b.noCustomers);
+      return;
+    }
+    if (!(value > 0)) {
+      setError(b.needAmount);
+      return;
+    }
+    setError("");
+    try {
+      const result = await api("/api/khata/payments", {
+        method: "POST",
+        body: { customer_id: selected, amount: value, note: note.trim() || null },
+      });
+      setProposal(result.action);
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  const finish = (result, outcome) => {
+    setProposal(null);
+    if (outcome === "saved") {
+      setAmount("");
+      setNote("");
+      setMessage(b.saved);
+      customers.reload();
+      statement.reload();
+    } else {
+      setMessage(b.cancelled);
+    }
+  };
+
+  return (
+    <div className="biz-panel">
+      <form className="biz-form" onSubmit={addCustomer}>
+        <input aria-label={b.customerName} placeholder={b.customerName} value={name}
+          onChange={(e) => setName(e.target.value)} />
+        <input aria-label={b.phone} inputMode="tel" placeholder={b.phone} value={phone}
+          onChange={(e) => setPhone(e.target.value)} />
+        <button type="submit">{b.addCustomer}</button>
+      </form>
+
+      <Notice text={customers.error} kind="error" />
+      {customers.data && customers.data.length === 0 && <p>{b.noCustomers}</p>}
+      <ul className="biz-list">
+        {(customers.data || []).map((c) => (
+          <li key={c.id}>
+            <button type="button" className={selected === c.id ? "active" : ""}
+              onClick={() => setSelected(c.id)}>
+              {c.name}
+            </button>
+            <span>{c.balance_paise > 0 ? `${b.owes} ${rupees(c.balance_paise)}` : b.balanceNone}</span>
+          </li>
+        ))}
+      </ul>
+
+      {selected && (
+        <div className="biz-card">
+          <h3>{b.statement}</h3>
+          <Notice text={statement.error} kind="error" />
+          {statement.data && (
+            <>
+              <p>{b.running}: <strong>{rupees(statement.data.balance_paise)}</strong></p>
+              <ul className="biz-list">
+                {statement.data.entries.map((e) => (
+                  <li key={e.id}>
+                    <span>{e.kind === "credit" ? "+" : "−"} {rupees(e.amount_paise)}</span>
+                    <span>{rupees(e.running_balance_paise)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="biz-form">
+            <input aria-label={b.amount} inputMode="decimal" placeholder={b.amount} value={amount}
+              onChange={(e) => setAmount(e.target.value)} />
+            <input aria-label={b.note} placeholder={b.note} value={note}
+              onChange={(e) => setNote(e.target.value)} />
+            <button type="button" onClick={takePayment}>{b.takePayment}</button>
+          </div>
+        </div>
+      )}
+
+      <Notice text={error} kind="error" />
+      <Notice text={message} />
+      {proposal && <ProposalCard action={proposal} onDone={finish} onError={setError} />}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ supplier dues
+function DuesPanel() {
+  const { b } = useLang();
+  const fail = useFail();
+  const dues = useData("/api/supplier-dues");
+  const [amounts, setAmounts] = useState({});
+  const [proposal, setProposal] = useState(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const pay = async (distributorId) => {
+    const value = toNumber(amounts[distributorId]);
+    if (!(value > 0)) {
+      setError(b.needAmount);
+      return;
+    }
+    setError("");
+    try {
+      const result = await api("/api/supplier-payments", {
+        method: "POST",
+        body: { distributor_id: distributorId, amount: value },
+      });
+      setProposal(result.action);
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  const finish = (result, outcome) => {
+    setProposal(null);
+    if (outcome === "saved") {
+      setAmounts({});
+      setMessage(b.saved);
+      dues.reload();
+    } else {
+      setMessage(b.cancelled);
+    }
+  };
+
+  return (
+    <div className="biz-panel">
+      <Notice text={dues.error} kind="error" />
+      {dues.data && dues.data.length === 0 && <p>{b.noDues}</p>}
+      <ul className="biz-list biz-dues">
+        {(dues.data || []).map((d) => (
+          <li key={d.distributor_id}>
+            <div>
+              <strong>{d.name}</strong>
+              <div>{b.dueTo}: {rupees(d.due_paise)}</div>
+              {d.items_without_cost > 0 && <small>{b.noCost}</small>}
+            </div>
+            <div className="biz-form">
+              <input aria-label={`${b.amount} ${d.name}`} inputMode="decimal" placeholder={b.amount}
+                value={amounts[d.distributor_id] ?? ""}
+                onChange={(e) => setAmounts({ ...amounts, [d.distributor_id]: e.target.value })} />
+              <button type="button" onClick={() => pay(d.distributor_id)}>{b.payDistributor}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <Notice text={error} kind="error" />
+      <Notice text={message} />
+      {proposal && <ProposalCard action={proposal} onDone={finish} onError={setError} />}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ reports
+function Block({ title, state, children }) {
+  const { b } = useLang();
+  return (
+    <article className="biz-card">
+      <h3>{title}</h3>
+      <Notice text={state.error} kind="error" />
+      {!state.data && !state.error && <p>{b.loading}</p>}
+      {state.data && children}
+    </article>
+  );
+}
+
+function Rows({ rows, render }) {
+  const { b } = useLang();
+  if (!rows || rows.length === 0) return <p>{b.none}</p>;
+  return (
+    <ul className="biz-list">
+      {rows.map((row, index) => <li key={index}>{render(row)}</li>)}
+    </ul>
+  );
+}
+
+function ReportsPanel() {
+  const { b } = useLang();
+  const summary = useData("/api/sales/summary");
+  const profit = useData("/api/reports/profit");
+  const top = useData("/api/reports/top-products");
+  const slow = useData("/api/reports/slow-moving");
+  const expiring = useData("/api/expiry/soon?days=7");
+
+  return (
+    <div className="biz-reports">
+      <Block title={b.today} state={summary}>
+        {summary.data && (
+          <>
+            <p>{b.bills}: {summary.data.bills} · {b.total}: {rupees(summary.data.total_paise)}</p>
+            <p>{b.byMode}: {b.cash} {rupees(summary.data.by_mode_paise.cash)} · {b.upi} {rupees(summary.data.by_mode_paise.upi)} · {b.credit} {rupees(summary.data.by_mode_paise.credit)}</p>
+            <p>{b.outstanding}: {rupees(summary.data.outstanding_credit_paise)}</p>
+          </>
+        )}
+      </Block>
+
+      <Block title={b.profit} state={profit}>
+        {profit.data && (
+          <>
+            <p><strong>{rupees(profit.data.gross_profit_paise)}</strong></p>
+            {profit.data.estimated && <Notice text={b.profitEstimate} />}
+          </>
+        )}
+      </Block>
+
+      <Block title={b.top} state={top}>
+        <Rows rows={top.data} render={(r) => `${r.product} · ${r.qty} ${r.unit} · ${rupees(r.revenue_paise)}`} />
+      </Block>
+
+      <Block title={b.slow} state={slow}>
+        <Rows rows={slow.data} render={(r) => `${r.product} · ${r.quantity} ${r.unit}`} />
+      </Block>
+
+      <Block title={b.expiring} state={expiring}>
+        <Rows rows={expiring.data} render={(r) => `${r.product} · ${r.expires_on} · ${r.status === "expired" ? b.expired : b.expiring}`} />
+      </Block>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ prices and settings
+function SettingsPanel() {
+  const { b } = useLang();
+  const products = useData("/api/products");
+  const prices = useData("/api/prices");
+  const aliases = useData("/api/aliases");
+  const units = useData("/api/unit-conversions");
+  const [message, setMessage] = useState("");
+
+  const saved = () => {
+    setMessage(b.saved);
+    prices.reload();
+    aliases.reload();
+    units.reload();
+  };
+
+  const productList = products.data || [];
+  return (
+    <div className="biz-panel">
+      <Notice text={message} />
+      <PriceForm products={productList} onSaved={saved} />
+      <Rows rows={prices.data} render={(p) =>
+        `${p.product}: ${p.price_paise == null ? "—" : rupees(p.price_paise)}${p.cost_paise == null ? "" : ` · ${b.setCost}: ${rupees(p.cost_paise)}`}`} />
+
+      <AliasForm products={productList} onSaved={saved} />
+      <Rows rows={aliases.data} render={(a) => `${a.alias} ${b.aliasOf} ${a.product}`} />
+
+      <UnitForm products={productList} onSaved={saved} />
+      <Rows rows={units.data} render={(u) => `${u.product}: 1 ${u.from_unit} = ${u.factor} ${u.base_unit}`} />
+
+      <ExpiryForm products={productList} onSaved={saved} />
+    </div>
+  );
+}
+
+function ProductSelect({ products, value, onChange }) {
+  const { b } = useLang();
+  return (
+    <select aria-label={b.product2} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">—</option>
+      {products.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+    </select>
+  );
+}
+
+function PriceForm({ products, onSaved }) {
+  const { b } = useLang();
+  const fail = useFail();
+  const [product, setProduct] = useState("");
+  const [price, setPrice] = useState("");
+  const [cost, setCost] = useState("");
+  const [error, setError] = useState("");
+
+  const save = async (kind) => {
+    const value = toNumber(kind === "price" ? price : cost);
+    if (!product) {
+      setError(b.pickProduct);
+      return;
+    }
+    if (!(value >= 0)) {
+      setError(b.needAmount);
+      return;
+    }
+    setError("");
+    try {
+      await api(kind === "price" ? "/api/prices" : "/api/costs", {
+        method: "POST",
+        body: kind === "price" ? { product, price: value } : { product, cost: value },
+      });
+      setPrice("");
+      setCost("");
+      onSaved();
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  return (
+    <div className="biz-form">
+      <ProductSelect products={products} value={product} onChange={setProduct} />
+      <input aria-label={b.setPrice} inputMode="decimal" placeholder={b.setPrice} value={price}
+        onChange={(e) => setPrice(e.target.value)} />
+      <button type="button" onClick={() => save("price")}>{b.setPrice}</button>
+      <input aria-label={b.setCost} inputMode="decimal" placeholder={b.setCost} value={cost}
+        onChange={(e) => setCost(e.target.value)} />
+      <button type="button" onClick={() => save("cost")}>{b.setCost}</button>
+      <Notice text={error} kind="error" />
+    </div>
+  );
+}
+
+function AliasForm({ products, onSaved }) {
+  const { b } = useLang();
+  const fail = useFail();
+  const [alias, setAlias] = useState("");
+  const [product, setProduct] = useState("");
+  const [error, setError] = useState("");
+
+  const save = async (event) => {
+    event.preventDefault();
+    if (!alias.trim()) {
+      setError(b.alias);
+      return;
+    }
+    if (!product) {
+      setError(b.pickProduct);
+      return;
+    }
+    setError("");
+    try {
+      await api("/api/aliases", { method: "POST", body: { alias: alias.trim(), product } });
+      setAlias("");
+      onSaved();
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  return (
+    <form className="biz-form" onSubmit={save}>
+      <input aria-label={b.alias} placeholder={b.alias} value={alias}
+        onChange={(e) => setAlias(e.target.value)} />
+      <ProductSelect products={products} value={product} onChange={setProduct} />
+      <button type="submit">{b.save}</button>
+      <Notice text={error} kind="error" />
+    </form>
+  );
+}
+
+function UnitForm({ products, onSaved }) {
+  const { b } = useLang();
+  const fail = useFail();
+  const [product, setProduct] = useState("");
+  const [unit, setUnit] = useState("");
+  const [factor, setFactor] = useState("");
+  const [error, setError] = useState("");
+
+  const save = async (event) => {
+    event.preventDefault();
+    const value = toNumber(factor);
+    if (!product) {
+      setError(b.pickProduct);
+      return;
+    }
+    if (!unit.trim()) {
+      setError(b.unitName);
+      return;
+    }
+    if (!(value > 0)) {
+      setError(b.needAmount);
+      return;
+    }
+    setError("");
+    try {
+      await api("/api/unit-conversions", {
+        method: "POST",
+        body: { product, from_unit: unit.trim(), factor: value },
+      });
+      setUnit("");
+      setFactor("");
+      onSaved();
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  return (
+    <form className="biz-form" onSubmit={save}>
+      <ProductSelect products={products} value={product} onChange={setProduct} />
+      <input aria-label={b.unitName} placeholder={b.unitName} value={unit}
+        onChange={(e) => setUnit(e.target.value)} />
+      <input aria-label={b.unitFactor} inputMode="decimal" placeholder={b.unitFactor} value={factor}
+        onChange={(e) => setFactor(e.target.value)} />
+      <button type="submit">{b.save}</button>
+      <Notice text={error} kind="error" />
+    </form>
+  );
+}
+
+function ExpiryForm({ products, onSaved }) {
+  const { b } = useLang();
+  const fail = useFail();
+  const [product, setProduct] = useState("");
+  const [date, setDate] = useState("");
+  const [error, setError] = useState("");
+
+  const save = async (event) => {
+    event.preventDefault();
+    if (!product) {
+      setError(b.pickProduct);
+      return;
+    }
+    if (!date) {
+      setError(b.expiryDate);
+      return;
+    }
+    setError("");
+    try {
+      await api("/api/expiry", { method: "POST", body: { product, expires_on: date } });
+      setDate("");
+      onSaved();
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  return (
+    <form className="biz-form" onSubmit={save}>
+      <ProductSelect products={products} value={product} onChange={setProduct} />
+      <input aria-label={b.expiryDate} type="date" value={date}
+        onChange={(e) => setDate(e.target.value)} />
+      <button type="submit">{b.save}</button>
+      <Notice text={error} kind="error" />
+    </form>
+  );
+}
