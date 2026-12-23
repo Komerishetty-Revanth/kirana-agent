@@ -18,7 +18,6 @@ services:
     environment:
       KIRANA_DB: /data/kirana.db
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
-      HOST_BIND: ${HOST_BIND:-127.0.0.1}
       # Empty = open local mode. Set KIRANA_API_TOKEN in a .env file before sharing the network.
       KIRANA_API_TOKEN: ${KIRANA_API_TOKEN:-}
     volumes:
@@ -36,6 +35,7 @@ services:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_API_TOKEN: ${KIRANA_API_TOKEN:-}
     init: true
     restart: unless-stopped
     security_opt:
