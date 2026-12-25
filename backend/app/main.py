@@ -183,7 +183,7 @@ api = APIRouter(dependencies=[SHOP_AUTH])
 @app.middleware("http")
 async def limit_request_size(request: Request, call_next):
     """Refuse oversized bodies early. Requests that send no Content-Length are not
-    capped by this check, so the reverse proxy should also limit body size."""
+    capped by this check, so the limit should also be set on the reverse proxy."""
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > max_body_bytes():
         return JSONResponse(
