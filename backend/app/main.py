@@ -7,8 +7,9 @@ Voice flow:  POST /api/voice  ->  (answer | question | pending action)
              POST /api/actions/{id}/confirm | /edit | /cancel
 Nothing changes stock until /confirm is called.
 
-Access: set KIRANA_API_TOKEN to require the shop token on every /api route
-(see app/security.py). /api/health and the docs stay open.
+Access: shop staff sign in (POST /api/auth/login) with an account created by
+`python -m app.auth create-user <name>`. Every /api route then needs the session
+token, except /api/health and /api/auth/*. See app/security.py.
 """
 
 from __future__ import annotations
@@ -26,7 +27,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from . import audit
+from .auth import Accounts
 from .parser import parse_utterance
+from .routes_auth import router as auth_router
 from .routes_business import get_business
 from .routes_business import router as business_router
 from .voice_business import BUSINESS_KINDS, handle_business_voice
@@ -142,20 +145,22 @@ UserIdPath = Path(min_length=1, max_length=64, pattern=USER_ID_PATTERN)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if configured_token() is None:
-        host_bind = os.getenv("HOST_BIND", "127.0.0.1").strip().lower()
-        if host_bind not in {"127.0.0.1", "localhost", "::1"}:
-            raise RuntimeError(
-                "KIRANA_API_TOKEN must be set when HOST_BIND exposes the API beyond loopback."
-            )
-        log.warning(
-            "KIRANA_API_TOKEN is not set. The API is open to anyone who can reach it. "
-            "Set the token before using it on a shared network."
-        )
     db_path = os.getenv("KIRANA_DB", "data/kirana.db")
     os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
     app.state.store = Store(db_path)
     try:
+        app.state.accounts = Accounts(app.state.store)
+        if configured_token() is None and not app.state.accounts.has_users():
+            host_bind = os.getenv("HOST_BIND", "127.0.0.1").strip().lower()
+            if host_bind not in {"127.0.0.1", "localhost", "::1"}:
+                raise RuntimeError(
+                    "Create a shop account (python -m app.auth create-user owner) or set "
+                    "KIRANA_API_TOKEN before HOST_BIND exposes the API beyond loopback."
+                )
+            log.warning(
+                "No shop account and no KIRANA_API_TOKEN: the API is open to anyone who can "
+                "reach it. Run `python -m app.auth create-user <name>` before sharing the network."
+            )
         yield
     finally:
         app.state.store.conn.close()
@@ -176,7 +181,7 @@ app.add_middleware(
     allow_headers=["*", "Authorization"],
 )
 
-# Every route below needs the shop token when KIRANA_API_TOKEN is set.
+# Every route below needs a signed-in session (or the shop code) once accounts exist.
 api = APIRouter(dependencies=[SHOP_AUTH])
 
 
@@ -377,5 +382,6 @@ def delete_progress(user_id: str = UserIdPath, step: str = Path(max_length=40)):
     return {"ok": True}
 
 
+app.include_router(auth_router)
 app.include_router(api)
 app.include_router(business_router)

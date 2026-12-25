@@ -1,17 +1,22 @@
 export const API = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
-const SHOP_TOKEN_KEY = "kirana.shopToken";
+// The signed-in session token lives in this browser tab only; closing the tab signs out.
+const SESSION_KEY = "kirana.session";
 
-function storedShopToken() {
+// Fired on window when the API refuses a request for lack of a valid sign-in.
+export const LOGIN_REQUIRED_EVENT = "kirana:login-required";
+
+export function savedToken() {
   if (typeof sessionStorage === "undefined") return "";
-  return (sessionStorage.getItem(SHOP_TOKEN_KEY) || "").trim();
+  return (sessionStorage.getItem(SESSION_KEY) || "").trim();
 }
 
-function requestShopToken() {
-  if (typeof window === "undefined" || typeof window.prompt !== "function") return "";
-  const token = (window.prompt("Enter the shop access code") || "").trim();
-  if (token) sessionStorage.setItem(SHOP_TOKEN_KEY, token);
-  return token;
+export function saveToken(token) {
+  sessionStorage.setItem(SESSION_KEY, token);
+}
+
+export function clearToken() {
+  if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(SESSION_KEY);
 }
 
 function detailText(detail) {
@@ -45,29 +50,24 @@ async function readJson(response) {
 }
 
 // One helper for every API call. Network failures surface as TypeError.
-export async function api(path, { method = "GET", body } = {}) {
-  let retryAfterUnauthorized = true;
-
-  while (true) {
-    const headers = {};
-    const init = { method, headers };
-    if (body !== undefined) {
-      headers["Content-Type"] = "application/json";
-      init.body = JSON.stringify(body);
-    }
-    const token = storedShopToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-
-    const response = await fetch(`${API}${path}`, init);
-    if (response.status === 401 && retryAfterUnauthorized) {
-      retryAfterUnauthorized = false;
-      sessionStorage.removeItem(SHOP_TOKEN_KEY);
-      const suppliedToken = requestShopToken();
-      if (!suppliedToken) return readJson(response);
-      continue;
-    }
-    return readJson(response);
+// A 401 clears the saved session and asks the app to show the sign-in form.
+// Pass auth: false for the sign-in request itself.
+export async function api(path, { method = "GET", body, auth = true } = {}) {
+  const headers = {};
+  const init = { method, headers };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
   }
+  const token = savedToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API}${path}`, init);
+  if (response.status === 401 && auth) {
+    clearToken();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(LOGIN_REQUIRED_EVENT));
+  }
+  return readJson(response);
 }
 
 export const isNetworkError = (error) => error instanceof TypeError;
