@@ -35,7 +35,6 @@ services:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
-        VITE_API_TOKEN: ${KIRANA_API_TOKEN:-}
     init: true
     restart: unless-stopped
     security_opt:
@@ -48,7 +47,7 @@ services:
     ports:
       - "${HOST_BIND:-127.0.0.1}:${FRONTEND_PORT:-5173}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5

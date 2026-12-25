@@ -9,10 +9,6 @@ COPY . .
 
 ARG VITE_API_URL=http://localhost:8000
 ENV VITE_API_URL=${VITE_API_URL}
-# The token is compiled into the bundle, so anyone who can load the page can read it.
-# It is a shop gate for the API, not a user login.
-ARG VITE_API_TOKEN=
-ENV VITE_API_TOKEN=${VITE_API_TOKEN}
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
