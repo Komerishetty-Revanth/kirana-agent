@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import audit
 from .business import Business
+from .reports import stock_value
 from .security import SHOP_AUTH
 from .store import StoreError
 
@@ -246,6 +247,11 @@ def top_products(days: int = Query(default=30, ge=1, le=365),
 @router.get("/api/reports/slow-moving")
 def slow_moving(days: int = Query(default=30, ge=1, le=365), biz: Business = Depends(get_business)):
     return _call(biz, biz.slow_moving, days)
+
+
+@router.get("/api/reports/stock-value")
+def stock_value_report(biz: Business = Depends(get_business)):
+    return _call(biz, stock_value, biz)
 
 
 # ------------------------------------------------------------------ audit

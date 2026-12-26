@@ -107,6 +107,7 @@ export function buildReply(data, lang) {
       .join(", ");
     return { kind: "answer", title: t.checkResult, spoken: `${t.checkResult}: ${spoken}`, answers };
   }
+  if (data.status === "report") return { kind: "info", title: data.message, spoken: data.message };
   if (data.status === "nothing_low") return { kind: "info", title: t.noLow, spoken: t.noLow };
   return { kind: "info", title: t.unknown, spoken: t.unknown };
 }

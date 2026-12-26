@@ -20,6 +20,7 @@ from .business import Business
 from .lang import detect_language
 from .parser import _as_number, parse_utterance, tokenize
 from .store import StoreError
+from .voice_reports import handle_cost_or_report
 
 BUSINESS_KINDS = {"bill", "khata_payment", "supplier_payment"}
 
@@ -142,6 +143,9 @@ def parse_business(text: str, product_names: list[str], customer_names: list[str
 
 def handle_business_voice(biz: Business, text: str, language: str | None = None) -> dict[str, Any] | None:
     """Propose a bill or Khata payment from speech. Returns None for ordinary stock sentences."""
+    report = handle_cost_or_report(biz, text, language)
+    if report is not None:
+        return report
     customer_ids = {row["name"]: row["id"] for row in biz.customers()}
     intent = parse_business(text, biz.store.product_names(), list(customer_ids), language)
     if intent is None:
