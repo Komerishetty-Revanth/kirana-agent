@@ -31,6 +31,7 @@ from .auth import Accounts
 from .bill_reader import PHOTO_READ_PATH, REQUEST_LIMIT
 from .parser import parse_utterance
 from .purchases import confirm_business_action
+from .routes_profile import router as profile_router
 from .routes_auth import router as auth_router
 from .routes_business import get_business
 from .routes_business import router as business_router
@@ -388,3 +389,4 @@ def delete_progress(user_id: str = UserIdPath, step: str = Path(max_length=40)):
 app.include_router(auth_router)
 app.include_router(api)
 app.include_router(business_router)
+app.include_router(profile_router)
