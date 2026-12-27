@@ -97,15 +97,23 @@ def test_photo_endpoint_refuses_a_non_photo(tmp_path, monkeypatch):
         assert response.status_code == 400
 
 
-@pytest.mark.skipif(not bill_reader.tesseract_languages() or "eng" not in bill_reader.tesseract_languages(),
-                    reason="Tesseract with English is not installed here")
+def _ocr_ready() -> bool:
+    """True only when Tesseract is installed with English. Never raises, so collection cannot fail."""
+    try:
+        return "eng" in bill_reader.tesseract_languages()
+    except PhotoError:
+        return False
+
+
+@pytest.mark.skipif(not _ocr_ready(), reason="Tesseract with English is not installed here")
 def test_reading_a_rendered_line_of_text():
+    import io
+
     from PIL import Image, ImageDraw, ImageFont
 
     image = Image.new("L", (1400, 200), 255)
     draw = ImageDraw.Draw(image)
     draw.text((20, 60), "Milk 2 25.00 50.00", fill=0, font=ImageFont.load_default(size=56))
-    import io
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     text = bill_reader.read_text(buffer.getvalue())
