@@ -71,6 +71,13 @@ class CostIn(BaseModel):
     product: str = Field(min_length=1, max_length=120)
     cost: float = Field(ge=0, le=1000000)
 
+class PurchaseLineIn(BaseModel):
+    product: str = Field(min_length=1, max_length=120)
+    qty: float = Field(gt=0, le=100000)
+    rate: float | None = Field(default=None, ge=0, le=1000000)
+    selling_price: float | None = Field(default=None, ge=0, le=1000000)  # new
+    unit: str | None = Field(default=None, max_length=30)
+
 
 class CustomerIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
