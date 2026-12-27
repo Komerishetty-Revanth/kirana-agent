@@ -3,6 +3,7 @@ import "./styles.css";
 import { COPY, LANGS, fill } from "./copy.js";
 import { api, errorText, isNetworkError } from "./api.js";
 import BusinessScreen from "./BusinessScreen.jsx";
+import ProfileScreen from "./ProfileScreen.jsx";
 import {
   buildReply,
   localizedProduct,
@@ -27,8 +28,8 @@ import {
 } from "./components.jsx";
 
 const STEP_KEYS = ["check", "add", "order", "receive", "sell"];
-const TABS = ["home", "stock", "sales", "orders", "shop"];
-const TAB_ICONS = { home: "🏠", stock: "📦", sales: "💰", orders: "🧾", shop: "⚙️" };
+const TABS = ["home", "stock", "sales", "orders", "shop", "profile"];
+const TAB_ICONS = { home: "🏠", stock: "📦", sales: "💰", orders: "🧾", shop: "⚙️", profile: "👤" };
 const PHOTO_LIMIT = 8 * 1024 * 1024;
 
 function readStorage(key, fallback) {
@@ -667,6 +668,7 @@ export default function App() {
           </section>
         )}
 
+        {tab === "profile" && <ProfileScreen lang={lang} />}
         {tab === "sales" && <BusinessScreen lang={lang} />}
         {tab === "stock" && (
           <section className="stock-screen" aria-label={t.stockTitle}>
