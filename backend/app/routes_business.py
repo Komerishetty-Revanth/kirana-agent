@@ -16,7 +16,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
 from . import audit
+from .bill_parser import parse_bill
+from .bill_reader import PhotoError, decode_base64, read_text
 from .business import Business
+from .purchases import confirm_business_action, propose_purchase
 from .reports import stock_value
 from .security import SHOP_AUTH
 from .store import StoreError
@@ -70,13 +73,6 @@ class PriceIn(BaseModel):
 class CostIn(BaseModel):
     product: str = Field(min_length=1, max_length=120)
     cost: float = Field(ge=0, le=1000000)
-
-class PurchaseLineIn(BaseModel):
-    product: str = Field(min_length=1, max_length=120)
-    qty: float = Field(gt=0, le=100000)
-    rate: float | None = Field(default=None, ge=0, le=1000000)
-    selling_price: float | None = Field(default=None, ge=0, le=1000000)  # new
-    unit: str | None = Field(default=None, max_length=30)
 
 
 class CustomerIn(BaseModel):
@@ -212,9 +208,9 @@ def propose_bill(body: BillIn, biz: Business = Depends(get_business)):
 
 
 @router.post("/api/business/actions/{action_id}/confirm")
-def confirm_business_action(action_id: int, biz: Business = Depends(get_business)):
+def confirm_action(action_id: int, biz: Business = Depends(get_business)):
     return _call(biz, audit.perform, biz.store, action_id, "confirm",
-                 lambda: biz.confirm(action_id))
+                 lambda: confirm_business_action(biz, action_id))
 
 
 @router.post("/api/business/actions/{action_id}/cancel")
@@ -259,6 +255,42 @@ def slow_moving(days: int = Query(default=30, ge=1, le=365), biz: Business = Dep
 @router.get("/api/reports/stock-value")
 def stock_value_report(biz: Business = Depends(get_business)):
     return _call(biz, stock_value, biz)
+
+
+# ------------------------------------------------------- stock from supplier bills
+class PurchaseReadIn(BaseModel):
+    image_base64: str = Field(min_length=8, max_length=12_000_000)
+
+
+class PurchaseLineIn(BaseModel):
+    product: str = Field(min_length=1, max_length=120)
+    qty: float = Field(gt=0, le=100000)
+    rate: float | None = Field(default=None, ge=0, le=1000000)
+    selling_price: float | None = Field(default=None, ge=0, le=1000000)
+    unit: str | None = Field(default=None, max_length=30)
+
+
+class PurchaseIn(BaseModel):
+    lines: list[PurchaseLineIn] = Field(min_length=1, max_length=60)
+    supplier: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/api/purchases/read")
+def read_purchase_photo(body: PurchaseReadIn, biz: Business = Depends(get_business)):
+    """Read a bill photo. Nothing is saved; the lines are for the user to check first."""
+    try:
+        text = read_text(decode_base64(body.image_base64))
+    except PhotoError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    names = _call(biz, biz.store.product_names)
+    return {"text": text, **parse_bill(text, names)}
+
+
+@router.post("/api/purchases")
+def propose_purchase_route(body: PurchaseIn, biz: Business = Depends(get_business)):
+    lines = [line.model_dump() for line in body.lines]
+    action = _call(biz, propose_purchase, biz, lines, _text(body.supplier, 120))
+    return {"status": "awaiting_confirmation", "action": action}
 
 
 # ------------------------------------------------------------------ audit

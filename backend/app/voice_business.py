@@ -22,7 +22,7 @@ from .parser import _as_number, parse_utterance, tokenize
 from .store import StoreError
 from .voice_reports import handle_cost_or_report
 
-BUSINESS_KINDS = {"bill", "khata_payment", "supplier_payment"}
+BUSINESS_KINDS = {"bill", "khata_payment", "supplier_payment", "purchase"}
 
 BILL_WORDS = {"bill", "billu", "bills", "बिल", "బిల్", "బిల్లు"}
 UPI_WORDS = {"upi", "gpay", "phonepe", "paytm", "यूपीआई", "యుపిఐ"}

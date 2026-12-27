@@ -28,7 +28,9 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import audit
 from .auth import Accounts
+from .bill_reader import PHOTO_READ_PATH, REQUEST_LIMIT
 from .parser import parse_utterance
+from .purchases import confirm_business_action
 from .routes_auth import router as auth_router
 from .routes_business import get_business
 from .routes_business import router as business_router
@@ -190,7 +192,8 @@ async def limit_request_size(request: Request, call_next):
     """Refuse oversized bodies early. Requests that send no Content-Length are not
     capped by this check, so the limit should also be set on the reverse proxy."""
     declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > max_body_bytes():
+    limit = REQUEST_LIMIT if request.url.path == PHOTO_READ_PATH else max_body_bytes()
+    if declared.isdigit() and int(declared) > limit:
         return JSONResponse(
             status_code=413,
             content={"detail": "That request is too large."},
@@ -253,7 +256,7 @@ def voice(body: VoiceIn, request: Request):
 def _confirm_any(request: Request, action_id: int) -> Any:
     kind = store().get_action(action_id)["kind"]
     if kind in BUSINESS_KINDS:
-        return get_business(request).confirm(action_id)
+        return confirm_business_action(get_business(request), action_id)
     return store().confirm_action(action_id)
 
 
