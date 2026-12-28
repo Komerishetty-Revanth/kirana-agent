@@ -59,7 +59,7 @@ def seed(store: Store) -> dict[str, int]:
     for name, unit, opening, reorder, distributor, group in DEMO_PRODUCTS:
         if name in existing:
             continue
-        product_id = store.add_product(
+        store.add_product(
             name, unit, 0, reorder, ids[distributor], groups[group],
             [ids[distributor]],
         )

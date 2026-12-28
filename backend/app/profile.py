@@ -52,17 +52,23 @@ def update_distributor(biz: Business, distributor_id: int, name: str,
                        phone: str | None, payment_terms: str | None) -> dict[str, Any]:
     with biz.store.lock, biz.conn:
         _exists(biz, "distributors", distributor_id)
-        biz.conn.execute(
-            "UPDATE distributors SET name = ?, phone = ?, payment_terms = ? WHERE id = ?",
-            (name, phone, payment_terms, distributor_id))
+        try:
+            biz.conn.execute(
+                "UPDATE distributors SET name = ?, phone = ?, payment_terms = ? WHERE id = ?",
+                (name, phone, payment_terms, distributor_id))
+        except sqlite3.IntegrityError as exc:
+            raise StoreError("A distributor with this name already exists.") from exc
     return {"id": distributor_id, "name": name}
 
 
 def update_customer(biz: Business, customer_id: int, name: str, phone: str | None) -> dict[str, Any]:
     with biz.store.lock, biz.conn:
         _exists(biz, "customers", customer_id)
-        biz.conn.execute("UPDATE customers SET name = ?, phone = ? WHERE id = ?",
-                         (name, phone, customer_id))
+        try:
+            biz.conn.execute("UPDATE customers SET name = ?, phone = ? WHERE id = ?",
+                             (name, phone, customer_id))
+        except sqlite3.IntegrityError as exc:
+            raise StoreError("A customer with this name already exists.") from exc
     return {"id": customer_id, "name": name}
 
 
