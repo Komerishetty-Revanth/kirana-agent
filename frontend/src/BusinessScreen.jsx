@@ -3,8 +3,9 @@ import "./business.css";
 import { api, errorText } from "./api.js";
 import { COPY } from "./copy.js";
 import { BIZ, rupees, toNumber } from "./businessCopy.js";
+import AlertsPanel, { alertsLabel } from "./AlertsPanel.jsx";
 
-const SECTIONS = ["bill", "stock", "khata", "dues", "reports", "settings"];
+const SECTIONS = ["bill", "alerts", "stock", "khata", "dues", "reports", "settings"];
 
 // Shared text for this screen and the shop-wide error messages in the current language.
 const LangContext = createContext({ b: BIZ.en, t: COPY.en });
@@ -27,11 +28,12 @@ export default function BusinessScreen({ lang }) {
               aria-pressed={section === key}
               onClick={() => setSection(key)}
             >
-              {b.sections[key]}
+              {key === "alerts" ? alertsLabel(lang) : b.sections[key]}
             </button>
           ))}
         </div>
         {section === "bill" && <BillPanel />}
+        {section === "alerts" && <AlertsPanel lang={lang} />}
         {section === "stock" && <PurchasePanel />}
         {section === "khata" && <KhataPanel />}
         {section === "dues" && <DuesPanel />}
