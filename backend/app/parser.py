@@ -34,6 +34,8 @@ _PRODUCT_FILLER_WORDS = {
     "product", "stock", "the", "to", "want", "we", "you", "need", "item",
     "hai", "he", "ko", "lo", "naku", "ki", "ku", "low",
 }
+
+
 def tokenize(text: str) -> list[str]:
     text = to_ascii_digits(text.lower())
     text = text.replace("-", " ")
@@ -230,6 +232,10 @@ def parse_utterance(
             if "big_qty" in item.reasons:
                 result.question = prompts["big_qty"].format(
                     qty=int(item.qty), product=localized_product(item.product, language))
+                break
+            if "bad_qty" in item.reasons:
+                result.question = prompts["bad_qty"].format(
+                    product=localized_product(item.product, language))
                 break
 
     return result
