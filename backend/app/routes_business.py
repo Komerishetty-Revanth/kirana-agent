@@ -24,6 +24,7 @@ from .purchases import confirm_business_action, propose_purchase
 from .reports import stock_value
 from .security import SHOP_AUTH
 from .store import StoreError
+from .summaries import build_summary
 
 router = APIRouter(dependencies=[SHOP_AUTH])
 
@@ -264,6 +265,14 @@ def shop_alerts(day: str | None = Query(default=None, pattern=DAY_PATTERN),
                 biz: Business = Depends(get_business)):
     """Read-only: low stock, expiring stock, supplier dues, Khata balances and today's totals."""
     return _call(biz, build_alerts, biz, day, expiry_days)
+
+
+@router.get("/api/summaries/{kind}")
+def shop_summary(kind: Literal["morning", "closing"],
+                 day: str | None = Query(default=None, pattern=DAY_PATTERN),
+                 biz: Business = Depends(get_business)):
+    """Read-only morning (yesterday's sales and attention list) or closing (today's sales and profit) summary."""
+    return _call(biz, build_summary, biz, kind, day)
 
 
 # ------------------------------------------------------- stock from supplier bills
