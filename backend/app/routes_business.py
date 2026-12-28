@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
 from . import audit
+from .alerts import build_alerts
 from .bill_parser import parse_bill
 from .bill_reader import PhotoError, decode_base64, read_text
 from .business import Business
@@ -255,6 +256,14 @@ def slow_moving(days: int = Query(default=30, ge=1, le=365), biz: Business = Dep
 @router.get("/api/reports/stock-value")
 def stock_value_report(biz: Business = Depends(get_business)):
     return _call(biz, stock_value, biz)
+
+
+@router.get("/api/alerts")
+def shop_alerts(day: str | None = Query(default=None, pattern=DAY_PATTERN),
+                expiry_days: int = Query(default=7, ge=0, le=365),
+                biz: Business = Depends(get_business)):
+    """Read-only: low stock, expiring stock, supplier dues, Khata balances and today's totals."""
+    return _call(biz, build_alerts, biz, day, expiry_days)
 
 
 # ------------------------------------------------------- stock from supplier bills
