@@ -92,6 +92,15 @@ CREATE TABLE IF NOT EXISTS workflow_progress (
 STEPS = ["check_stock", "add_stock", "generate_orders", "receive_stock", "record_sales"]
 
 
+QTY_DECIMALS = 6
+
+
+def round_qty(value: float) -> float:
+    """Round a quantity to 6 decimal places. Stops float residue such as 0.3 - 0.1 - 0.2
+    (= -2.7e-17) from rejecting a sale of exactly the stock on hand."""
+    return round(float(value), QTY_DECIMALS)
+
+
 class StoreError(Exception):
     """A user-facing rule was broken. The message is safe to show or speak."""
 
@@ -272,7 +281,7 @@ class Store:
         ).fetchone()
         if conv is None:
             return qty, unit
-        return qty * conv["factor"], row["unit"]
+        return round_qty(qty * conv["factor"]), row["unit"]
 
     def check_stock(self, name: str) -> dict[str, Any]:
         row = self._product(name)
@@ -551,7 +560,8 @@ class Store:
                 "INSERT INTO products (name, unit, quantity) VALUES (?, ?, 0)",
                 (name, unit or "piece"))
             row = self._product(name)
-        new_qty = row["quantity"] + delta
+        delta = round_qty(delta)
+        new_qty = round_qty(row["quantity"] + delta)
         if new_qty < 0:
             raise StoreError(f"Only {row['quantity']:g} {row['unit']} of {name} in stock")
         self.conn.execute("UPDATE products SET quantity = ? WHERE id = ?", (new_qty, row["id"]))

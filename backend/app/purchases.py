@@ -11,7 +11,7 @@ import sqlite3
 from typing import Any
 
 from .business import Business, money, to_paise
-from .store import StoreError
+from .store import StoreError, round_qty
 
 PURCHASE_KIND = "purchase"
 
@@ -34,11 +34,32 @@ def propose_purchase(biz: Business, lines: list[dict[str, Any]],
             selling = line.get("selling_price")
             selling_paise = None if selling is None else to_paise(selling)
             existing = biz.store._product(name)
-            unit = (existing["unit"] if existing else (line.get("unit") or "piece").strip()) or "piece"
+            line_unit = (line.get("unit") or "").strip()
+            if existing is None:
+                unit = line_unit or "piece"
+                base_qty = qty
+                factor = 1.0
+            else:
+                # Stock is kept in the product's own unit. A bill line in another unit
+                # (bag, box, dozen) is converted with the product's unit conversion.
+                unit = existing["unit"]
+                base_qty, base_unit = biz.store.to_base_quantity(existing["name"], qty, line_unit or None)
+                if line_unit and (base_unit or "").casefold() != unit.casefold():
+                    raise StoreError(
+                        f"{existing['name']} is counted in {unit}. Tell me how many {unit} "
+                        f"make one {line_unit} first.")
+                factor = base_qty / qty  # base units per bill unit
+                if cost_paise is not None:
+                    # The bill's rate is per bill unit; store it per base unit.
+                    cost_paise = round(cost_paise / factor)
+                if selling_paise is not None:
+                    selling_paise = round(selling_paise / factor)
             priced.append({
                 "product": existing["name"] if existing else name,
                 "unit": unit,
-                "qty": qty,
+                "qty": round_qty(base_qty),
+                "bill_qty": qty,
+                "bill_unit": line_unit or unit,
                 "cost_paise": cost_paise,  # None keeps the product's current cost
                 "selling_paise": selling_paise,  # from an MRP/SP column; None keeps the price
                 "new": existing is None,
@@ -49,6 +70,8 @@ def propose_purchase(biz: Business, lines: list[dict[str, Any]],
         parts = []
         for item in priced:
             text = f"{item['qty']:g} {item['unit']} {item['product']}"
+            if item["bill_unit"] != item["unit"]:
+                text += f" ({item['bill_qty']:g} {item['bill_unit']} on the bill)"
             if item["cost_paise"] is not None:
                 text += f" at {money(item['cost_paise'])} each"
             else:
