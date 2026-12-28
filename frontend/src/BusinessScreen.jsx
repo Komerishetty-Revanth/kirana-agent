@@ -4,7 +4,7 @@ import { api, errorText } from "./api.js";
 import { COPY } from "./copy.js";
 import { BIZ, rupees, toNumber } from "./businessCopy.js";
 
-const SECTIONS = ["bill", "khata", "dues", "reports", "settings"];
+const SECTIONS = ["bill", "stock", "khata", "dues", "reports", "settings"];
 
 // Shared text for this screen and the shop-wide error messages in the current language.
 const LangContext = createContext({ b: BIZ.en, t: COPY.en });
@@ -32,6 +32,7 @@ export default function BusinessScreen({ lang }) {
           ))}
         </div>
         {section === "bill" && <BillPanel />}
+        {section === "stock" && <PurchasePanel />}
         {section === "khata" && <KhataPanel />}
         {section === "dues" && <DuesPanel />}
         {section === "reports" && <ReportsPanel />}
@@ -72,7 +73,7 @@ function Notice({ text, kind = "" }) {
   return <p className={`notice ${kind}`.trim()} role={kind === "error" ? "alert" : "status"}>{text}</p>;
 }
 
-// Confirm / cancel card for a pending bill, payment or supplier payment.
+// Confirm / cancel card for a pending bill, payment, supplier payment or purchase.
 function ProposalCard({ action, onDone, onError }) {
   const { b } = useLang();
   const fail = useFail();
@@ -236,6 +237,186 @@ function BillPanel() {
 
       <Notice text={error} kind="error" />
       <Notice text={message} />
+      {proposal && <ProposalCard action={proposal} onDone={finish} onError={setError} />}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ stock in (supplier bill)
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+
+const blankLine = () => ({ product: "", qty: "", unit: "", rate: "", sellingPrice: "", status: "manual", note: "" });
+
+// A line the bill reader found. Its numbers are shown for checking, never saved on their own.
+const lineFromBill = (line) => ({
+  product: line.product || "",
+  qty: line.qty != null ? String(line.qty) : "",
+  unit: "",
+  rate: line.rate != null ? String(line.rate) : "",
+  sellingPrice: line.selling_price != null ? String(line.selling_price) : "",
+  status: line.status,
+  note: (line.reasons || []).join("; "),
+});
+
+function PurchasePanel() {
+  const { b } = useLang();
+  const fail = useFail();
+  const products = useData("/api/products");
+  const [lines, setLines] = useState([]);
+  const [supplier, setSupplier] = useState("");
+  const [reading, setReading] = useState(false);
+  const [readText, setReadText] = useState("");
+  const [proposal, setProposal] = useState(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const updateLine = (index, change) =>
+    setLines((current) => current.map((line, i) => (i === index ? { ...line, ...change } : line)));
+
+  const removeLine = (index) => setLines((current) => current.filter((_, i) => i !== index));
+
+  const onPhoto = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError(b.photoReadError);
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      setError(b.photoTooLarge);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => setError(b.photoReadError);
+    reader.onload = async () => {
+      setError("");
+      setMessage("");
+      setProposal(null);
+      setReading(true);
+      try {
+        const result = await api("/api/purchases/read", {
+          method: "POST",
+          body: { image_base64: String(reader.result || "") },
+        });
+        setReadText(result.text || "");
+        const found = (result.lines || []).map(lineFromBill);
+        setLines((current) => [...current, ...found]);
+        setMessage(b.readDone.replace("{count}", String(found.length)));
+      } catch (err) {
+        setError(fail(err));
+      } finally {
+        setReading(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Turns the editable rows into the API shape. Blank cost or selling price means "not given".
+  const review = async () => {
+    setError("");
+    setMessage("");
+    const payload = [];
+    for (const [index, line] of lines.entries()) {
+      const label = index + 1;
+      if (!line.product.trim()) {
+        setError(`${b.lineNeedsProduct} (${label})`);
+        return;
+      }
+      const quantity = toNumber(line.qty);
+      if (!(quantity > 0)) {
+        setError(`${b.needQty} (${label})`);
+        return;
+      }
+      const item = { product: line.product.trim(), qty: quantity };
+      const rate = toNumber(line.rate);
+      if (!Number.isNaN(rate)) item.rate = rate;
+      const selling = toNumber(line.sellingPrice);
+      if (!Number.isNaN(selling)) item.selling_price = selling;
+      if (line.unit.trim()) item.unit = line.unit.trim();
+      payload.push(item);
+    }
+    if (!payload.length) {
+      setError(b.noPurchaseLines);
+      return;
+    }
+    try {
+      const result = await api("/api/purchases", {
+        method: "POST",
+        body: { lines: payload, supplier: supplier.trim() || null },
+      });
+      setProposal(result.action);
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  const finish = (result, outcome) => {
+    setProposal(null);
+    if (outcome === "saved") {
+      setLines([]);
+      setSupplier("");
+      setReadText("");
+      setMessage(b.saved);
+    } else {
+      setMessage(b.cancelled);
+    }
+  };
+
+  return (
+    <div className="biz-panel">
+      <div className="biz-form">
+        <input type="file" accept="image/*" aria-label={b.choosePhoto} disabled={reading} onChange={onPhoto} />
+        <input aria-label={b.supplier} placeholder={b.supplier} value={supplier}
+          onChange={(e) => setSupplier(e.target.value)} />
+        <button type="button" onClick={() => setLines((current) => [...current, blankLine()])}>
+          {b.addLine}
+        </button>
+      </div>
+      {reading && <p>{b.reading}</p>}
+      <Notice text={message} />
+      <datalist id="biz-product-names">
+        {(products.data || []).map((p) => <option key={p.id} value={p.name} />)}
+      </datalist>
+
+      {lines.length === 0 && <p>{b.noPurchaseLines}</p>}
+      <ul className="biz-list biz-purchase-lines">
+        {lines.map((line, index) => {
+          const n = index + 1;
+          return (
+            <li key={index} className="biz-purchase-row">
+              <div className="biz-form">
+                <input aria-label={`${b.product} ${n}`} list="biz-product-names" placeholder={b.product}
+                  value={line.product} onChange={(e) => updateLine(index, { product: e.target.value })} />
+                <input aria-label={`${b.qty} ${n}`} inputMode="decimal" placeholder={b.qty} value={line.qty}
+                  onChange={(e) => updateLine(index, { qty: e.target.value })} />
+                <input aria-label={`${b.unitOptional} ${n}`} placeholder={b.unitOptional} value={line.unit}
+                  onChange={(e) => updateLine(index, { unit: e.target.value })} />
+                <input aria-label={`${b.rate} ${n}`} inputMode="decimal" placeholder={b.rate} value={line.rate}
+                  onChange={(e) => updateLine(index, { rate: e.target.value })} />
+                <input aria-label={`${b.sellingPrice} ${n}`} inputMode="decimal" placeholder={b.sellingPrice}
+                  value={line.sellingPrice} onChange={(e) => updateLine(index, { sellingPrice: e.target.value })} />
+                <button type="button" onClick={() => removeLine(index)}>{b.remove}</button>
+              </div>
+              {line.status === "check" && <small>{b.checkLine}{line.note ? ` (${line.note})` : ""}</small>}
+              {line.status === "new_product" && <small>{b.newProductLine}</small>}
+            </li>
+          );
+        })}
+      </ul>
+
+      {readText && (
+        <details>
+          <summary>{b.readTextToggle}</summary>
+          <pre className="biz-read-text">{readText}</pre>
+        </details>
+      )}
+
+      <p className="muted">{b.purchaseHint}</p>
+      <button type="button" className="primary" disabled={!lines.length || reading} onClick={review}>
+        {b.reviewPurchase}
+      </button>
+      <Notice text={error} kind="error" />
       {proposal && <ProposalCard action={proposal} onDone={finish} onError={setError} />}
     </div>
   );
