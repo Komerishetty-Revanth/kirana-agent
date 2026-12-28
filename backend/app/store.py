@@ -617,13 +617,21 @@ class Store:
         changed = 0
         results = []
         for item in payload["items"]:
-            self._move_stock(item["product"], item["qty"], "receive", item.get("unit"))
-            changed += 1
             order_id = item.get("order_id")
+            order = None
             if order_id is not None:
                 order = self.conn.execute(
                     "SELECT * FROM orders WHERE id = ?", (order_id,)
                 ).fetchone()
+                if order is None:
+                    # Checked before any stock moves, so the transaction stays clean.
+                    raise StoreError(
+                        "The order for this delivery is no longer on record. "
+                        "Cancel and receive again without the order."
+                    )
+            self._move_stock(item["product"], item["qty"], "receive", item.get("unit"))
+            changed += 1
+            if order_id is not None:
                 order_items = json.loads(order["items"])
                 total_received = item.get("previously_received", 0) + item["received"]
                 all_received = True

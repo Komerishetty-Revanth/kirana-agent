@@ -18,7 +18,7 @@ from typing import Any
 
 from .business import Business
 from .lang import detect_language
-from .parser import _as_number, parse_utterance, tokenize
+from .parser import UNIT_ALIASES, _as_number, _find_products, parse_utterance, tokenize
 from .store import StoreError
 from .voice_reports import handle_cost_or_report
 
@@ -40,6 +40,7 @@ QUESTIONS = {
     "en": {
         "no_items": "Which items and quantities should go in the bill?",
         "missing_qty": "How many {product}?",
+        "unknown_item": "I do not know '{product}'. Which product did you mean?",
         "credit_customer": "Whose Khata should this go to?",
         "payment_customer": "Which customer paid?",
         "payment_amount": "How much was paid?",
@@ -47,6 +48,7 @@ QUESTIONS = {
     "hi": {
         "no_items": "बिल में कौन सा सामान और कितना?",
         "missing_qty": "{product} कितना?",
+        "unknown_item": "'{product}' कौन सा सामान है? दोबारा बताइए।",
         "credit_customer": "किसके खाते में लिखूं?",
         "payment_customer": "किस ग्राहक ने दिया?",
         "payment_amount": "कितनी रकम मिली?",
@@ -54,6 +56,7 @@ QUESTIONS = {
     "te": {
         "no_items": "బిల్లులో ఏ సరుకు, ఎంత?",
         "missing_qty": "{product} ఎంత?",
+        "unknown_item": "'{product}' ఏ సరుకు? మళ్లీ చెప్పండి.",
         "credit_customer": "ఏ కస్టమర్ ఖాతాలో రాయాలి?",
         "payment_customer": "ఏ కస్టమర్ చెల్లించారు?",
         "payment_amount": "ఎంత చెల్లించారు?",
@@ -88,6 +91,29 @@ def _find_customer(tokens: list[str], names: list[str]) -> tuple[str, tuple[int,
     return best
 
 
+def _unknown_item_after_number(tokens: list[str], product_names: list[str],
+                               customer_span: tuple[int, int]) -> str | None:
+    """Return the first word that follows a quantity but is not a known product.
+
+    The stock parser only builds items for known products on a bill, so
+    "bill 2 milk 2 unicorn" would otherwise bill the milk and drop the rest silently.
+    """
+    known = set()
+    for start, end, _ in _find_products(tokens, product_names):
+        known.update(range(start, end))
+    keywords = BILL_WORDS | UPI_WORDS | CREDIT_WORDS | PAY_WORDS
+    for k, tok in enumerate(tokens[:-1]):
+        if _as_number(tok) is None or customer_span[0] <= k < customer_span[1]:
+            continue
+        nxt = tokens[k + 1]
+        if (k + 1) in known or nxt in UNIT_ALIASES or nxt in keywords:
+            continue
+        if _as_number(nxt) is not None or customer_span[0] <= k + 1 < customer_span[1]:
+            continue
+        return nxt
+    return None
+
+
 def parse_business(text: str, product_names: list[str], customer_names: list[str],
                    language: str | None = None) -> BusinessIntent | None:
     """Return a bill or payment intent, or None when this is not a business sentence."""
@@ -120,6 +146,9 @@ def parse_business(text: str, product_names: list[str], customer_names: list[str
 
     # Bill: items come from the stock parser, which already understands "2 milk" and "milk 2 packets".
     parsed = parse_utterance(text, product_names, language)
+    unknown = _unknown_item_after_number(tokens, product_names, customer_span)
+    if unknown is not None:
+        return BusinessIntent("bill", language, question=prompts["unknown_item"].format(product=unknown))
     lines: list[dict[str, Any]] = []
     for item in parsed.items:
         if item.reasons or item.qty is None:

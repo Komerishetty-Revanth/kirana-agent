@@ -378,7 +378,7 @@ def create_distributor(body: DistributorIn):
 
 
 @api.get("/api/categories")
-def categories(unit: str | None = None):
+def categories():
     return _read(store().categories)
 
 
