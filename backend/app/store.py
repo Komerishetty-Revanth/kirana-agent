@@ -52,6 +52,14 @@ CREATE TABLE IF NOT EXISTS pending_actions (
     status     TEXT NOT NULL DEFAULT 'pending',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS reminders (
+    id         INTEGER PRIMARY KEY,
+    text       TEXT NOT NULL,
+    due_on     TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    done_at    TEXT
+);
 CREATE TABLE IF NOT EXISTS stock_movements (
     id         INTEGER PRIMARY KEY,
     product_id INTEGER NOT NULL REFERENCES products(id),

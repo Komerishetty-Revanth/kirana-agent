@@ -32,6 +32,7 @@ from .bill_reader import PHOTO_READ_PATH, REQUEST_LIMIT
 from .parser import parse_utterance
 from .purchases import confirm_business_action
 from .routes_profile import router as profile_router
+from .routes_reminders import router as reminders_router
 from .routes_auth import router as auth_router
 from .routes_business import get_business
 from .routes_business import router as business_router
@@ -447,3 +448,4 @@ app.include_router(auth_router)
 app.include_router(api)
 app.include_router(business_router)
 app.include_router(profile_router)
+app.include_router(reminders_router)
