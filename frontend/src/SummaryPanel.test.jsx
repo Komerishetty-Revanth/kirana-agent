@@ -2,7 +2,7 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import SummaryPanel from "./SummaryPanel.jsx";
+import SummaryPanel from "./summaryPanel.jsx";
 
 const ATTENTION = {
   day: "2026-12-28",

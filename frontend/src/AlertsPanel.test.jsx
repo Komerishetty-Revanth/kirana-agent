@@ -14,11 +14,19 @@ const EMPTY = {
   today: { bills: 0, total_paise: 0, outstanding_credit_paise: 0 },
 };
 
+// The alerts tab also loads the morning summary, so each URL gets its own body.
+const SUMMARY_STUB = {
+  kind: "morning",
+  day: "2026-12-28",
+  yesterday: { bills: 0, total_paise: 0, discount_paise: 0, by_mode_paise: { cash: 0, upi: 0, credit: 0 }, outstanding_credit_paise: 0 },
+  attention: { counts: { low_stock: 0, expiring: 0, supplier_dues: 0, khata: 0 } },
+};
+
 function mockAlerts(payload) {
-  const fetchMock = vi.fn(async () => ({
+  const fetchMock = vi.fn(async (url) => ({
     ok: true,
     status: 200,
-    json: async () => payload,
+    json: async () => (String(url).includes("/api/summaries/") ? SUMMARY_STUB : payload),
   }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -33,7 +41,7 @@ describe("Alerts panel", () => {
     const fetchMock = mockAlerts(EMPTY);
     render(<AlertsPanel lang="en" day="2026-12-28" />);
     expect(await screen.findByText("Nothing needs attention right now.")).toBeTruthy();
-    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/alerts?day=2026-12-28");
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/api/alerts?day=2026-12-28"))).toBe(true);
   });
 
   it("lists low stock, supplier dues and Khata balances with rupee amounts", async () => {
@@ -60,6 +68,6 @@ describe("Alerts panel", () => {
       throw new TypeError("network down");
     }));
     render(<AlertsPanel lang="en" />);
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
   });
 });
