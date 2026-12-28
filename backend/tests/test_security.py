@@ -105,3 +105,33 @@ def test_existing_sent_orders_are_migrated_to_placed(tmp_path):
     raw = sqlite3.connect(db)
     assert raw.execute("SELECT COUNT(*) FROM orders WHERE status = 'sent'").fetchone()[0] == 0
     raw.close()
+
+
+def test_chunked_request_body_without_content_length_is_refused(client, monkeypatch):
+    monkeypatch.setenv("KIRANA_MAX_BODY_BYTES", "200")
+
+    def chunks():
+        for _ in range(20):
+            yield b"x" * 50
+
+    response = client.post(
+        "/api/voice",
+        content=chunks(),
+        headers={"Content-Type": "text/plain"},
+    )
+    assert response.status_code == 413
+    assert "too large" in response.json()["detail"]
+
+
+def test_small_chunked_request_body_is_not_refused_by_size(client, monkeypatch):
+    monkeypatch.setenv("KIRANA_MAX_BODY_BYTES", "200")
+
+    def chunks():
+        yield b'{"text": "milk"}'
+
+    response = client.post(
+        "/api/voice",
+        content=chunks(),
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code != 413

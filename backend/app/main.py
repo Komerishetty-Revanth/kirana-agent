@@ -188,18 +188,75 @@ app.add_middleware(
 api = APIRouter(dependencies=[SHOP_AUTH])
 
 
-@app.middleware("http")
-async def limit_request_size(request: Request, call_next):
-    """Refuse oversized bodies early. Requests that send no Content-Length are not
-    capped by this check, so the limit should also be set on the reverse proxy."""
-    declared = request.headers.get("content-length", "")
-    limit = REQUEST_LIMIT if request.url.path == PHOTO_READ_PATH else max_body_bytes()
-    if declared.isdigit() and int(declared) > limit:
-        return JSONResponse(
-            status_code=413,
-            content={"detail": "That request is too large."},
-        )
-    return await call_next(request)
+class _BodyTooLarge(Exception):
+    """Raised inside the request stream when a body passes its size limit."""
+
+
+class BodySizeLimit:
+    """Pure ASGI middleware that caps the request body.
+
+    The Content-Length header is checked first, so most oversized requests are
+    refused before any body is read. The bytes actually received are also
+    counted, so chunked uploads with no Content-Length are capped too.
+    """
+
+    def __init__(self, asgi_app):
+        self.app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        limit = REQUEST_LIMIT if path == PHOTO_READ_PATH else max_body_bytes()
+        headers = dict(scope.get("headers") or [])
+        declared = headers.get(b"content-length", b"").decode("latin-1").strip()
+        response_started = False
+
+        async def refuse():
+            response = JSONResponse(
+                status_code=413,
+                content={"detail": "That request is too large."},
+            )
+            await response(scope, receive, send)
+
+        if declared.isdigit() and int(declared) > limit:
+            await refuse()
+            return
+
+        received = 0
+        too_large = False
+
+        async def counting_receive():
+            nonlocal received, too_large
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    too_large = True
+                    raise _BodyTooLarge()
+            return message
+
+        async def track_send(message):
+            nonlocal response_started
+            # FastAPI turns a failed body read into its own 400. Once the body is
+            # known to be too large, that response is dropped and replaced by the 413.
+            if too_large and not response_started:
+                return
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, counting_receive, track_send)
+        except _BodyTooLarge:
+            pass
+        if too_large and not response_started:
+            await refuse()
+
+
+app.add_middleware(BodySizeLimit)
 
 
 def store() -> Store:
