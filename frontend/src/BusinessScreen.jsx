@@ -546,9 +546,12 @@ function KhataPanel() {
               <p>{b.running}: <strong>{rupees(statement.data.balance_paise)}</strong></p>
               <ul className="biz-list">
                 {statement.data.entries.map((e) => (
-                  <li key={e.id}>
-                    <span>{e.kind === "credit" ? "+" : "−"} {rupees(e.amount_paise)}</span>
-                    <span>{rupees(e.running_balance_paise)}</span>
+                  <li key={e.id} className={e.voided ? "biz-voided" : undefined}>
+                    <span>
+                      {e.kind === "credit" ? "+" : "−"} {rupees(e.amount_paise)}
+                      {e.voided ? ` · ${b.voided}` : ""}
+                    </span>
+                    <span>{e.voided ? "—" : rupees(e.running_balance_paise)}</span>
                   </li>
                 ))}
               </ul>

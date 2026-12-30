@@ -95,3 +95,24 @@ describe("Void a sale", () => {
     expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(1);
   });
 });
+
+describe("Khata statement after a void", () => {
+  it("marks a voided credit line and shows no running balance for it", async () => {
+    mockApi({
+      "GET /api/alerts": { counts: {} },
+      "GET /api/customers": [{ id: 4, name: "Ravi", phone: null, balance_paise: 0 }],
+      "GET /api/customers/4/statement": {
+        customer: { id: 4, name: "Ravi" },
+        balance_paise: 0,
+        entries: [
+          { id: 1, kind: "credit", amount_paise: 3000, sale_id: 9, note: "Bill on credit", voided: 1, running_balance_paise: 3000 },
+        ],
+      },
+    });
+    render(<BusinessScreen lang="en" />);
+    await userEvent.click(screen.getByRole("button", { name: "Khata" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ravi" }));
+    expect(await screen.findByText(/VOID/)).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+});

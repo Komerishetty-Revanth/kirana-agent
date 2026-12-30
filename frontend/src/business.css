@@ -61,3 +61,7 @@
 }
 .biz-preview { font-size: 1.05rem; font-weight: 600; margin: 0 0 10px; }
 .biz-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.biz-voided {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
