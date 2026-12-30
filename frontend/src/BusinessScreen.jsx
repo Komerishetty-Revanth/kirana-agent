@@ -500,6 +500,17 @@ function KhataPanel() {
     }
   };
 
+  const askVoidPayment = async (entryId) => {
+    setError("");
+    setMessage("");
+    try {
+      const result = await api(`/api/khata/entries/${entryId}/void`, { method: "POST" });
+      setProposal(result.action);
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
   const finish = (result, outcome) => {
     setProposal(null);
     if (outcome === "saved") {
@@ -552,6 +563,9 @@ function KhataPanel() {
                       {e.voided ? ` · ${b.voided}` : ""}
                     </span>
                     <span>{e.voided ? "—" : rupees(e.running_balance_paise)}</span>
+                    {e.kind === "payment" && !e.voided && (
+                      <button type="button" onClick={() => askVoidPayment(e.id)}>{b.voidPayment}</button>
+                    )}
                   </li>
                 ))}
               </ul>

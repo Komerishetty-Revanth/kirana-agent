@@ -84,6 +84,7 @@ export const BIZ = {
     photoReadError: "I couldn't open that photo.",
     photoTooLarge: "Choose a photo smaller than 8 MB.",
     purchaseHint: "Nothing changes until you press Confirm.",
+    voidPayment: "Undo payment",
   },
   hi: {
     title: "बिक्री और खाता",
@@ -168,6 +169,7 @@ export const BIZ = {
     photoReadError: "वह फ़ोटो नहीं खुली।",
     photoTooLarge: "8 MB से छोटी फ़ोटो चुनें।",
     purchaseHint: "Confirm दबाने तक कुछ नहीं बदलेगा।",
+     voidPayment: "भुगतान रद्द करें",
   },
   te: {
     title: "అమ్మకాలు మరియు ఖాతా",
@@ -252,6 +254,7 @@ export const BIZ = {
     photoReadError: "ఆ ఫోటో తెరవలేకపోయాను.",
     photoTooLarge: "8 MB కంటే చిన్న ఫోటో ఎంచుకోండి.",
     purchaseHint: "Confirm నొక్కే వరకు ఏమీ మారదు.",
+    voidPayment: "చెల్లింపు రద్దు చేయి",
   },
 };
 

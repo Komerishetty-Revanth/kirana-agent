@@ -116,3 +116,31 @@ describe("Khata statement after a void", () => {
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 });
+
+describe("Undo a Khata payment", () => {
+  it("proposes the undo and changes the statement only after Confirm", async () => {
+    const fetchMock = mockApi({
+      "GET /api/alerts": { counts: {} },
+      "GET /api/customers": [{ id: 4, name: "Ravi", phone: null, balance_paise: 3000 }],
+      "GET /api/customers/4/statement": {
+        customer: { id: 4, name: "Ravi" },
+        balance_paise: 3000,
+        entries: [
+          { id: 1, kind: "credit", amount_paise: 5000, sale_id: 9, note: "Bill on credit", voided: 0, running_balance_paise: 5000 },
+          { id: 2, kind: "payment", amount_paise: 2000, sale_id: null, note: null, voided: 0, running_balance_paise: 3000 },
+        ],
+      },
+      "POST /api/khata/entries/2/void": { status: "awaiting_confirmation", action: { id: 21, preview: "Void Khata payment #2 from Ravi: Rs 20.00." } },
+      "POST /api/business/actions/21/confirm": { action: { id: 21 }, result: { entry_id: 2, owed_paise: 5000 } },
+    });
+    render(<BusinessScreen lang="en" />);
+    await userEvent.click(screen.getByRole("button", { name: "Khata" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ravi" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo payment" }));
+    expect(await screen.findByText(/Void Khata payment #2/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(1);
+  });
+});

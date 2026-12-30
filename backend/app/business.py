@@ -422,6 +422,7 @@ class Business:
                 "khata_payment": self._apply_payment,
                 "supplier_payment": self._apply_supplier_payment,
                 "void_sale": self._apply_void_sale,
+                "void_khata_payment": self._apply_void_khata_payment,
             }
             handler = handlers.get(action["kind"])
             if handler is None:
@@ -468,6 +469,31 @@ class Business:
         self.conn.execute(
             "UPDATE khata_entries SET voided = 1 WHERE sale_id = ? AND kind = 'credit'", (sale_id,))
         return {"sale_id": sale_id, "voided": True}
+
+    def propose_void_khata_payment(self, entry_id: int) -> dict[str, Any]:
+        """Propose undoing a Khata payment. The customer owes that amount again on confirm."""
+        with self.store.lock:
+            row = self.conn.execute("SELECT * FROM khata_entries WHERE id = ?", (entry_id,)).fetchone()
+            if row is None:
+                raise StoreError("No such Khata entry")
+            if row["kind"] != "payment":
+                raise StoreError("Only a Khata payment can be voided here. Void the sale for a credit bill.")
+            if row["voided"]:
+                raise StoreError("This Khata payment is already void")
+            customer = dict(self._customer(row["customer_id"]))
+            owed = self.balance_paise(row["customer_id"])
+            preview = (f"Void Khata payment #{entry_id} from {customer['name']}: {money(row['amount_paise'])}. "
+                       f"Owed now {money(owed)}, after {money(owed + row['amount_paise'])}.")
+            payload = {"entry_id": entry_id}
+            return self.store._propose("void_khata_payment", payload, preview)
+
+    def _apply_void_khata_payment(self, payload: dict[str, Any]) -> dict[str, Any]:
+        entry_id = payload["entry_id"]
+        row = self.conn.execute("SELECT * FROM khata_entries WHERE id = ?", (entry_id,)).fetchone()
+        if row is None or row["kind"] != "payment" or row["voided"]:
+            raise StoreError("This Khata payment cannot be voided")
+        self.conn.execute("UPDATE khata_entries SET voided = 1 WHERE id = ?", (entry_id,))
+        return {"entry_id": entry_id, "owed_paise": self.balance_paise(row["customer_id"])}
 
     def _apply_bill(self, payload: dict[str, Any]) -> dict[str, Any]:
         for line in payload["lines"]:
