@@ -69,3 +69,29 @@ describe("Alerts tab count", () => {
     expect(await screen.findByRole("button", { name: /\(3\)/ })).toBeInTheDocument();
   });
 });
+describe("Void a sale", () => {
+  it("proposes a void from Reports and reverses only after Confirm", async () => {
+    const fetchMock = mockApi({
+      "GET /api/sales/summary": { bills: 1, total_paise: 5000, by_mode_paise: { cash: 5000, upi: 0, credit: 0 }, outstanding_credit_paise: 0, discount_paise: 0 },
+      "GET /api/reports/profit": { gross_profit_paise: 0, estimated: false },
+      "GET /api/reports/top-products": [],
+      "GET /api/reports/slow-moving": [],
+      "GET /api/expiry/soon?days=7": [],
+      "GET /api/sales?limit=20": [{
+        id: 9, created_at: "2026-12-30 10:00:00", customer_name: null, total_paise: 5000,
+        payment_mode: "cash", items: [{ product: "milk", qty: 2 }], voided_at: null,
+      }],
+      "POST /api/sales/9/void": { status: "awaiting_confirmation", action: { id: 12, preview: "Void sale #9: 2 milk. Stock goes back." } },
+      "POST /api/business/actions/12/confirm": { action: { id: 12 }, result: { sale_id: 9, voided: true } },
+    });
+    render(<BusinessScreen lang="en" />);
+    await userEvent.click(screen.getByRole("button", { name: "Reports" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Void sale" }));
+    expect(await screen.findByText(/Void sale #9/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(1);
+  });
+});

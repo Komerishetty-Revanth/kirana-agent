@@ -25,8 +25,7 @@ from .store import StoreError
 from .voice_remainders import handle_reminder_voice
 from .voice_reports import handle_cost_or_report
 
-BUSINESS_KINDS = {"bill", "khata_payment", "supplier_payment", "purchase"}
-
+BUSINESS_KINDS = {"bill", "khata_payment", "supplier_payment", "purchase", "void_sale"}
 BILL_WORDS = {"bill", "billu", "bills", "बिल", "బిల్", "బిల్లు"}
 UPI_WORDS = {"upi", "gpay", "phonepe", "paytm", "यूपीआई", "యుపిఐ"}
 CREDIT_WORDS = {

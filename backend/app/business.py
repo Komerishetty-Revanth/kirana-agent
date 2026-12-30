@@ -89,12 +89,21 @@ def _today_ist() -> date:
     return (datetime.now(timezone.utc) + timedelta(minutes=IST_OFFSET_MINUTES)).date()
 
 
+def _add_column_if_missing(conn, table: str, column: str, definition: str) -> None:
+    """Older databases were made before this column existed; add it once."""
+    names = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in names:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 class Business:
     def __init__(self, store: Store) -> None:
         self.store = store
         self.conn = store.conn
         with store.lock:
             self.conn.executescript(SCHEMA)
+            _add_column_if_missing(self.conn, "sales", "voided_at", "TEXT")
+            _add_column_if_missing(self.conn, "khata_entries", "voided", "INTEGER NOT NULL DEFAULT 0")
             self.conn.commit()
 
     # ------------------------------------------------------- product settings
@@ -230,7 +239,7 @@ class Business:
     def balance_paise(self, customer_id: int) -> int:
         return int(self.conn.execute(
             "SELECT COALESCE(SUM(CASE kind WHEN 'credit' THEN amount_paise "
-            "ELSE -amount_paise END), 0) FROM khata_entries WHERE customer_id = ?",
+            "ELSE -amount_paise END), 0) FROM khata_entries WHERE customer_id = ? AND voided = 0",
             (customer_id,),
         ).fetchone()[0])
 
@@ -238,14 +247,15 @@ class Business:
         with self.store.lock:
             customer = dict(self._customer(customer_id))
             rows = self.conn.execute(
-                "SELECT id, kind, amount_paise, sale_id, note, created_at FROM khata_entries "
+                "SELECT id, kind, amount_paise, sale_id, note, created_at, voided FROM khata_entries "
                 "WHERE customer_id = ? ORDER BY id",
                 (customer_id,),
             ).fetchall()
             running = 0
             entries = []
             for row in rows:
-                running += row["amount_paise"] if row["kind"] == "credit" else -row["amount_paise"]
+                if not row["voided"]:
+                    running += row["amount_paise"] if row["kind"] == "credit" else -row["amount_paise"]
                 entries.append({**dict(row), "running_balance_paise": running})
             return {"customer": customer, "balance_paise": running, "entries": entries}
 
@@ -411,6 +421,7 @@ class Business:
                 "bill": self._apply_bill,
                 "khata_payment": self._apply_payment,
                 "supplier_payment": self._apply_supplier_payment,
+                "void_sale": self._apply_void_sale,
             }
             handler = handlers.get(action["kind"])
             if handler is None:
@@ -424,6 +435,39 @@ class Business:
             except sqlite3.IntegrityError as exc:
                 raise StoreError(f"Could not save: {exc}") from exc
             return {"action": self.store.get_action(action_id), "result": result}
+
+    def propose_void_sale(self, sale_id: int) -> dict[str, Any]:
+        """Propose voiding a sale. Stock goes back and its Khata credit is removed on confirm."""
+        with self.store.lock:
+            row = self.conn.execute("SELECT * FROM sales WHERE id = ?", (sale_id,)).fetchone()
+            if row is None:
+                raise StoreError("No such sale")
+            if row["voided_at"] is not None:
+                raise StoreError("This sale is already void")
+            items = json.loads(row["items"])
+            owed = int(self.conn.execute(
+                "SELECT COALESCE(SUM(amount_paise), 0) FROM khata_entries "
+                "WHERE sale_id = ? AND kind = 'credit' AND voided = 0",
+                (sale_id,),
+            ).fetchone()[0])
+            items_text = "; ".join(f"{item['qty']:g} {item['unit']} {item['product']}" for item in items)
+            preview = (f"Void sale #{sale_id}: {items_text}. Total {money(row['total_paise'])}. "
+                       f"Stock goes back. Khata credit removed: {money(owed)}. "
+                       f"Cash or UPI already received is not refunded here.")
+            payload = {"sale_id": sale_id, "lines": items}
+            return self.store._propose("void_sale", payload, preview)
+
+    def _apply_void_sale(self, payload: dict[str, Any]) -> dict[str, Any]:
+        sale_id = payload["sale_id"]
+        row = self.conn.execute("SELECT voided_at FROM sales WHERE id = ?", (sale_id,)).fetchone()
+        if row is None or row["voided_at"] is not None:
+            raise StoreError("This sale is already void")
+        for line in payload["lines"]:
+            self.store._move_stock(line["product"], line["qty"], f"void sale #{sale_id}")
+        self.conn.execute("UPDATE sales SET voided_at = CURRENT_TIMESTAMP WHERE id = ?", (sale_id,))
+        self.conn.execute(
+            "UPDATE khata_entries SET voided = 1 WHERE sale_id = ? AND kind = 'credit'", (sale_id,))
+        return {"sale_id": sale_id, "voided": True}
 
     def _apply_bill(self, payload: dict[str, Any]) -> dict[str, Any]:
         for line in payload["lines"]:
@@ -490,7 +534,7 @@ class Business:
 
     def _day_sales(self, day: str, offset_minutes: int = IST_OFFSET_MINUTES) -> list[sqlite3.Row]:
         return self.conn.execute(
-            "SELECT * FROM sales WHERE date(created_at, ?) = ?",
+            "SELECT * FROM sales WHERE voided_at IS NULL AND date(created_at, ?) = ?",
             (f"{offset_minutes:+d} minutes", day),
         ).fetchall()
 
@@ -542,7 +586,7 @@ class Business:
         with self.store.lock:
             totals: dict[str, dict[str, Any]] = {}
             rows = self.conn.execute(
-                "SELECT items FROM sales WHERE created_at >= ?", (self._since(days),)
+                "SELECT items FROM sales WHERE voided_at IS NULL AND created_at >= ?", (self._since(days),)
             ).fetchall()
             for row in rows:
                 for line in json.loads(row["items"]):
@@ -558,7 +602,7 @@ class Business:
         """Products with stock on hand that did not sell in the last `days` days."""
         with self.store.lock:
             sold = {line["product"] for row in self.conn.execute(
-                "SELECT items FROM sales WHERE created_at >= ?", (self._since(days),)).fetchall()
+                "SELECT items FROM sales WHERE voided_at IS NULL AND created_at >= ?", (self._since(days),)).fetchall()
                 for line in json.loads(row["items"])}
             return [dict(r) for r in self.conn.execute(
                 "SELECT name AS product, unit, quantity FROM products WHERE quantity > 0 "

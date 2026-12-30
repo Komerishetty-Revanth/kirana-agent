@@ -72,6 +72,32 @@ export async function api(path, { method = "GET", body, auth = true } = {}) {
 
 export const isNetworkError = (error) => error instanceof TypeError;
 
+// Downloads a file from the API with the signed-in token, then saves it under fallbackName.
+export async function downloadFile(path, fallbackName) {
+  const headers = {};
+  const token = savedToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(`${API}${path}`, { headers });
+  if (response.status === 401) {
+    clearToken();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(LOGIN_REQUIRED_EVENT));
+  }
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fallbackName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return fallbackName;
+}
+
 export function errorText(error, copy) {
   if (error?.kind === "invalid") return copy.invalidResponse;
   if (error?.status === 409) return copy.duplicateRecord;

@@ -39,6 +39,8 @@ from .routes_business import router as business_router
 from .voice_business import BUSINESS_KINDS, handle_business_voice
 from .security import SHOP_AUTH, configured_token, max_body_bytes
 from .store import Store, StoreError
+from .routes_backup import router as backup_router
+from .routes_void import router as void_router
 
 log = logging.getLogger("kirana.api")
 
@@ -449,3 +451,5 @@ app.include_router(api)
 app.include_router(business_router)
 app.include_router(profile_router)
 app.include_router(reminders_router)
+app.include_router(backup_router)
+app.include_router(void_router)

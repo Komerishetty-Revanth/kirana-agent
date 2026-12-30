@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import "./business.css";
-import { api, errorText } from "./api.js";
+import { api, downloadFile, errorText } from "./api.js";
 import { COPY } from "./copy.js";
 import { BIZ, rupees, toNumber } from "./businessCopy.js";
 import AlertsPanel, { alertsLabel } from "./AlertsPanel.jsx";
@@ -44,7 +44,7 @@ export default function BusinessScreen({ lang }) {
               aria-pressed={section === key}
               onClick={() => setSection(key)}
             >
-                           {key === "alerts"
+              {key === "alerts"
                 ? (attention ? `${alertsLabel(lang)} (${attention})` : alertsLabel(lang))
                 : b.sections[key]}
             </button>
@@ -664,12 +664,41 @@ function Rows({ rows, render }) {
 
 function ReportsPanel() {
   const { b } = useLang();
+  const fail = useFail();
   const summary = useData("/api/sales/summary");
   const profit = useData("/api/reports/profit");
   const top = useData("/api/reports/top-products");
   const slow = useData("/api/reports/slow-moving");
   const expiring = useData("/api/expiry/soon?days=7");
   const recent = useData("/api/sales?limit=20");
+  const [voidProposal, setVoidProposal] = useState(null);
+  const [voidMessage, setVoidMessage] = useState("");
+  const [voidError, setVoidError] = useState("");
+
+  const askVoid = async (saleId) => {
+    setVoidError("");
+    setVoidMessage("");
+    try {
+      const result = await api(`/api/sales/${saleId}/void`, { method: "POST" });
+      setVoidProposal(result.action);
+    } catch (err) {
+      setVoidError(fail(err));
+    }
+  };
+
+  const finishVoid = (result, outcome) => {
+    setVoidProposal(null);
+    if (outcome === "saved") {
+      setVoidMessage(b.saved);
+      summary.reload();
+      profit.reload();
+      top.reload();
+      slow.reload();
+      recent.reload();
+    } else {
+      setVoidMessage(b.cancelled);
+    }
+  };
 
   return (
     <div className="biz-reports">
@@ -705,7 +734,23 @@ function ReportsPanel() {
       </Block>
 
       <Block title={b.recentSales} state={recent}>
-        <Rows rows={recent.data} render={(r) => `${(r.created_at || "").slice(0, 16)} · ${r.customer_name || "—"} · ${rupees(r.total_paise)} · ${r.payment_mode} · ${(r.items || []).map((i) => `${i.product} ${i.qty}`).join(", ")}`} />
+        {(recent.data || []).length === 0 && <p>{b.none}</p>}
+        <ul className="biz-list">
+          {(recent.data || []).map((r) => (
+            <li key={r.id}>
+              <span>
+                {`${(r.created_at || "").slice(0, 16)} · ${r.customer_name || "—"} · ${rupees(r.total_paise)} · ${r.payment_mode} · ${(r.items || []).map((i) => `${i.product} ${i.qty}`).join(", ")}`}
+                {r.voided_at ? ` · ${b.voided}` : ""}
+              </span>
+              {!r.voided_at && (
+                <button type="button" onClick={() => askVoid(r.id)}>{b.voidSale}</button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <Notice text={voidError} kind="error" />
+        <Notice text={voidMessage} />
+        {voidProposal && <ProposalCard action={voidProposal} onDone={finishVoid} onError={setVoidError} />}
       </Block>
     </div>
   );
@@ -731,6 +776,7 @@ function SettingsPanel() {
   return (
     <div className="biz-panel">
       <Notice text={message} />
+      <BackupButton />
       <PriceForm products={productList} onSaved={saved} />
       <Rows rows={prices.data} render={(p) =>
         `${p.product}: ${p.price_paise == null ? "—" : rupees(p.price_paise)}${p.cost_paise == null ? "" : ` · ${b.setCost}: ${rupees(p.cost_paise)}`}`} />
@@ -742,6 +788,34 @@ function SettingsPanel() {
       <Rows rows={units.data} render={(u) => `${u.product}: 1 ${u.from_unit} = ${u.factor} ${u.base_unit}`} />
 
       <ExpiryForm products={productList} onSaved={saved} />
+    </div>
+  );
+}
+
+// Saves a copy of the whole database to the owner's downloads. Changes nothing in the shop.
+function BackupButton() {
+  const { b } = useLang();
+  const fail = useFail();
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const download = async () => {
+    setError("");
+    setMessage("");
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    try {
+      await downloadFile("/api/backup", `kirana-backup-${day}.db`);
+      setMessage(b.backupDone);
+    } catch (err) {
+      setError(fail(err));
+    }
+  };
+
+  return (
+    <div className="biz-form">
+      <button type="button" onClick={download}>{b.backupButton}</button>
+      <Notice text={message} />
+      <Notice text={error} kind="error" />
     </div>
   );
 }
