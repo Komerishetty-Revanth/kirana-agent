@@ -103,12 +103,29 @@ export function buildReply(data, lang) {
   if (data.status === "needs_verification") {
     return { kind: "question", title: data.question, spoken: data.question, choices: data.choices || [] };
   }
-  }
-  if (data.status === "remainder_saved") {
+  if (data.status === "reminder_saved") {
     const write = REMINDER_SAVED[lang] || REMINDER_SAVED.en;
-    const message = write(data.remainder.text, data.remainder.due_on);
+    const message = write(data.reminder.text, data.reminder.due_on);
     return { kind: "info", title: message, spoken: message };
   }
+  if (data.status === "awaiting_confirmation") {
+    const action = data.action;
+    const spoken = `${t.kindLabels[action.kind] || action.kind}: ${describeItems(action, lang)}. ${t.confirmQuestion}`;
+    return { kind: "confirm", title: t.confirmQuestion, spoken, action };
+  }
+  if (data.status === "answer") {
+    const answers = data.answers || [];
+    if (!answers.length) return { kind: "info", title: t.noProducts, spoken: t.noProducts };
+    const spoken = answers
+      .map((row) => `${localizedProduct(row.product, lang)} ${row.quantity} ${localizedUnit(row.unit, lang, row.quantity)}`)
+      .join(", ");
+    return { kind: "answer", title: t.checkResult, spoken: `${t.checkResult}: ${spoken}`, answers };
+  }
+  if (data.status === "report") return { kind: "info", title: data.message, spoken: data.message };
+  if (data.status === "nothing_low") return { kind: "info", title: t.noLow, spoken: t.noLow };
+  return { kind: "info", title: t.unknown, spoken: t.unknown };
+}
+  
 
 // A short reply with a number ("3", "2 kg") answers the open question.
 // Anything longer is a new request and must not be merged with the old one.

@@ -3,7 +3,7 @@ import "./business.css";
 import { api, errorText } from "./api.js";
 import { COPY } from "./copy.js";
 import { rupees } from "./businessCopy.js";
-import SummaryPanel from "./SummaryPanel.jsx";
+import SummaryPanel from "./summaryPanel.jsx";
 import RemindersPanel from "./RemindersPanel.jsx";
 
 // Shop alerts: read-only. Nothing here changes stock, money or Khata balances.
