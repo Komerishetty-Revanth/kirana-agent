@@ -651,6 +651,7 @@ function ReportsPanel() {
   const top = useData("/api/reports/top-products");
   const slow = useData("/api/reports/slow-moving");
   const expiring = useData("/api/expiry/soon?days=7");
+  const recent = useData("/api/sales?limit=20");
 
   return (
     <div className="biz-reports">
@@ -683,6 +684,10 @@ function ReportsPanel() {
 
       <Block title={b.expiring} state={expiring}>
         <Rows rows={expiring.data} render={(r) => `${r.product} · ${r.expires_on} · ${r.status === "expired" ? b.expired : b.expiring}`} />
+      </Block>
+
+      <Block title={b.recentSales} state={recent}>
+        <Rows rows={recent.data} render={(r) => `${(r.created_at || "").slice(0, 16)} · ${r.customer_name || "—"} · ${rupees(r.total_paise)} · ${r.payment_mode} · ${(r.items || []).map((i) => `${i.product} ${i.qty}`).join(", ")}`} />
       </Block>
     </div>
   );

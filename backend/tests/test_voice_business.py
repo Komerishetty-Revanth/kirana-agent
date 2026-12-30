@@ -78,3 +78,31 @@ def test_voice_payment_is_refused_when_more_than_owed(biz):
 
 def test_stock_sentence_returns_none_from_handler(biz):
     assert handle_business_voice(biz, "milk 2 packets add") is None
+
+
+def test_discount_is_read_from_the_bill_sentence():
+    intent = parse_business("Ramesh bill 2 milk credit discount 5", ["milk"], ["Ramesh"])
+    assert intent.kind == "bill"
+    assert intent.lines == [{"product": "milk", "qty": 2}]
+    assert intent.discount == 5
+    assert intent.question is None
+
+
+def test_paid_now_is_read_for_a_credit_bill():
+    intent = parse_business("Ramesh bill 2 milk credit paid 20", ["milk"], ["Ramesh"])
+    assert intent.mode == "credit"
+    assert intent.lines == [{"product": "milk", "qty": 2}]
+    assert intent.paid == 20
+    assert intent.question is None
+
+
+def test_paid_now_is_ignored_for_a_cash_bill():
+    intent = parse_business("bill 2 milk paid 20", ["milk"], [])
+    assert intent.mode == "cash"
+    assert intent.lines == [{"product": "milk", "qty": 2}]
+    assert intent.paid is None
+
+
+def test_discount_reaches_the_pending_bill(biz):
+    result = handle_business_voice(biz, "Ramesh bill 2 milk credit discount 5")
+    assert result["status"] == "awaiting_confirmation"

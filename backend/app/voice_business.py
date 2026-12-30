@@ -6,9 +6,11 @@ known customer. Everything it proposes is a pending action. Nothing is saved unt
 confirms it.
 
 Examples:
-    "Ramesh bill 2 milk credit"  -> bill for Ramesh's Khata, awaiting confirmation
-    "Ramesh paid 20"             -> Khata payment of Rs 20, awaiting confirmation
-    "Ramesh bill 2 milk"         -> question: "Whose Khata should this go to?" is only asked for credit
+    "Ramesh bill 2 milk credit"            -> bill for Ramesh's Khata, awaiting confirmation
+    "Ramesh bill 2 milk credit paid 20"    -> same bill, Rs 20 paid now
+    "Ramesh bill 2 milk discount 5"        -> same bill with Rs 5 off
+    "Ramesh paid 20"                       -> Khata payment of Rs 20, awaiting confirmation
+    "Ramesh bill 2 milk"                   -> question: "Whose Khata should this go to?" is only asked for credit
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from .parser import UNIT_ALIASES, _as_number, _find_products, parse_utterance, t
 from .store import StoreError
 from .voice_remainders import handle_reminder_voice
 from .voice_reports import handle_cost_or_report
+
 BUSINESS_KINDS = {"bill", "khata_payment", "supplier_payment", "purchase"}
 
 BILL_WORDS = {"bill", "billu", "bills", "बिल", "బిల్", "బిల్లు"}
@@ -34,6 +37,11 @@ PAY_WORDS = {
     "paid", "payment", "jama", "diya", "diye", "ichadu", "ichindi", "chellinchaadu",
     "chellinchindi", "जमा", "दिए", "दिया", "चुकाया",
     "చెల్లించాడు", "చెల్లించింది", "ఇచ్చాడు", "ఇచ్చింది",
+}
+
+DISCOUNT_WORDS = {"discount", "chhoot", "chhut", "छूट", "తగ్గింపు"}
+PAID_NOW_WORDS = {
+    "paid", "diya", "diye", "दिया", "दिए", "ఇచ్చాడు", "ఇచ్చింది", "చెల్లించాడు", "చెల్లించింది",
 }
 
 QUESTIONS = {
@@ -73,6 +81,8 @@ class BusinessIntent:
     mode: str = "cash"
     customer: str | None = None
     amount: float | None = None
+    discount: float = 0.0
+    paid: float | None = None       # paid now, credit bills only
 
 
 def _find_customer(tokens: list[str], names: list[str]) -> tuple[str, tuple[int, int]] | None:
@@ -114,6 +124,29 @@ def _unknown_item_after_number(tokens: list[str], product_names: list[str],
     return None
 
 
+def _overlaps_dropped(drop: set[int], index: int) -> bool:
+    return index in drop or (index + 1) in drop
+
+
+def _pull_discount_and_paid(tokens: list[str]) -> tuple[list[str], float, float | None]:
+    """Remove "discount 5" and "paid 20" from a bill sentence so the item parser never sees them."""
+    discount = 0.0
+    paid: float | None = None
+    drop: set[int] = set()
+    for k, tok in enumerate(tokens[:-1]):
+        value = _as_number(tokens[k + 1])
+        if value is None:
+            continue
+        if tok in DISCOUNT_WORDS and not _overlaps_dropped(drop, k):
+            discount = value
+            drop.update({k, k + 1})
+        elif tok in PAID_NOW_WORDS and paid is None and not _overlaps_dropped(drop, k):
+            paid = value
+            drop.update({k, k + 1})
+    cleaned = [tok for i, tok in enumerate(tokens) if i not in drop]
+    return cleaned, discount, paid
+
+
 def parse_business(text: str, product_names: list[str], customer_names: list[str],
                    language: str | None = None) -> BusinessIntent | None:
     """Return a bill or payment intent, or None when this is not a business sentence."""
@@ -144,7 +177,11 @@ def parse_business(text: str, product_names: list[str], customer_names: list[str
                                   question=prompts["payment_amount"])
         return BusinessIntent("khata_payment", language, customer=customer_name, amount=amount)
 
-    # Bill: items come from the stock parser, which already understands "2 milk" and "milk 2 packets".
+    # Bill: discount and paid-now amounts are taken out first, then the stock parser reads the items.
+    tokens, discount, paid = _pull_discount_and_paid(tokens)
+    text = " ".join(tokens)
+    found = _find_customer(tokens, customer_names)
+    customer_name, customer_span = found if found else (None, (-1, -1))
     parsed = parse_utterance(text, product_names, language)
     unknown = _unknown_item_after_number(tokens, product_names, customer_span)
     if unknown is not None:
@@ -167,32 +204,33 @@ def parse_business(text: str, product_names: list[str], customer_names: list[str
     if mode == "credit" and customer_name is None:
         return BusinessIntent("bill", language, question=prompts["credit_customer"])
 
-    return BusinessIntent("bill", language, lines=lines, mode=mode, customer=customer_name)
+    return BusinessIntent("bill", language, lines=lines, mode=mode, customer=customer_name,
+                          discount=discount, paid=paid if mode == "credit" else None)
 
 
 def handle_business_voice(biz: Business, text: str, language: str | None = None) -> dict[str, Any] | None:
-       """Propose a bill or Khata payment from speech. Returns None for ordinary stock sentences."""
-       reminder = handle_reminder_voice(biz, text, language)
-       if reminder is not None:
+    """Propose a bill or Khata payment from speech. Returns None for ordinary stock sentences."""
+    reminder = handle_reminder_voice(biz, text, language)
+    if reminder is not None:
         return reminder
-       report = handle_cost_or_report(biz, text, language)
-       if report is not None:
+    report = handle_cost_or_report(biz, text, language)
+    if report is not None:
         return report
-       customer_ids = {row["name"]: row["id"] for row in biz.customers()}
-       intent = parse_business(text, biz.store.product_names(), list(customer_ids), language)
-       if intent is None:
+    customer_ids = {row["name"]: row["id"] for row in biz.customers()}
+    intent = parse_business(text, biz.store.product_names(), list(customer_ids), language)
+    if intent is None:
         return None
-       if intent.question:
+    if intent.question:
         return {"status": "needs_verification", "question": intent.question,
                 "intent": intent.kind, "language": intent.language}
-       try:
+    try:
         if intent.kind == "bill":
             customer_id = customer_ids.get(intent.customer) if intent.customer else None
-            action = biz.propose_bill(intent.lines, 0, intent.mode, customer_id)
+            action = biz.propose_bill(intent.lines, intent.discount, intent.mode, customer_id, intent.paid)
         else:
             action = biz.propose_payment(customer_ids[intent.customer], intent.amount)
-       except StoreError as exc:
+    except StoreError as exc:
         return {"status": "needs_verification", "question": str(exc),
                 "intent": intent.kind, "language": intent.language}
-       return {"status": "awaiting_confirmation", "action": action,
+    return {"status": "awaiting_confirmation", "action": action,
             "intent": intent.kind, "language": intent.language}
