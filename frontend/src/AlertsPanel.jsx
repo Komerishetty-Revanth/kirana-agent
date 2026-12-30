@@ -3,7 +3,8 @@ import "./business.css";
 import { api, errorText } from "./api.js";
 import { COPY } from "./copy.js";
 import { rupees } from "./businessCopy.js";
-import SummaryPanel from "./summaryPanel.jsx";
+import SummaryPanel from "./SummaryPanel.jsx";
+import RemindersPanel from "./RemindersPanel.jsx";
 
 // Shop alerts: read-only. Nothing here changes stock, money or Khata balances.
 const ALERT_COPY = {
@@ -118,6 +119,7 @@ export default function AlertsPanel({ lang = "en", day }) {
   return (
     <div className="biz-panel biz-alerts" aria-label={a.title}>
       <SummaryPanel lang={lang} day={day} />
+      <RemindersPanel lang={lang} day={day} />
       <div className="biz-form">
         <button type="button" onClick={load} disabled={loading}>{a.refresh}</button>
       </div>

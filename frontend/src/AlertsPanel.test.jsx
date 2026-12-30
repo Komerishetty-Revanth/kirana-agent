@@ -22,11 +22,21 @@ const SUMMARY_STUB = {
   attention: { counts: { low_stock: 0, expiring: 0, supplier_dues: 0, khata: 0 } },
 };
 
+// The alerts tab also loads reminders, which start empty in these tests.
+const REMINDERS_STUB = { day: "2026-12-28", reminders: [] };
+
+function bodyFor(url, payload) {
+  const path = String(url);
+  if (path.includes("/api/summaries/")) return SUMMARY_STUB;
+  if (path.includes("/api/reminders")) return REMINDERS_STUB;
+  return payload;
+}
+
 function mockAlerts(payload) {
   const fetchMock = vi.fn(async (url) => ({
     ok: true,
     status: 200,
-    json: async () => (String(url).includes("/api/summaries/") ? SUMMARY_STUB : payload),
+    json: async () => bodyFor(url, payload),
   }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
