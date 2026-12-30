@@ -60,3 +60,12 @@ describe("Sales screen", () => {
     expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(1);
   });
 });
+describe("Alerts tab count", () => {
+  it("shows how many alerts need attention on the Alerts tab", async () => {
+    mockApi({
+      "GET /api/alerts": { counts: { low_stock: 2, expiring: 1, supplier_dues: 0, khata: 0 } },
+    });
+    render(<BusinessScreen lang="en" />);
+    expect(await screen.findByRole("button", { name: /\(3\)/ })).toBeInTheDocument();
+  });
+});

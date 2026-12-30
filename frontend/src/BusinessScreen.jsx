@@ -14,7 +14,23 @@ const useLang = () => useContext(LangContext);
 export default function BusinessScreen({ lang }) {
   const value = { b: BIZ[lang] || BIZ.en, t: COPY[lang] || COPY.en };
   const [section, setSection] = useState("bill");
+  const [attention, setAttention] = useState(0);
   const { b } = value;
+
+  // Open alerts are counted on the Alerts tab, so the owner sees them without opening it.
+  useEffect(() => {
+    let active = true;
+    api("/api/alerts")
+      .then((data) => {
+        if (active) setAttention(Object.values(data.counts || {}).reduce((sum, n) => sum + n, 0));
+      })
+      .catch(() => {
+        if (active) setAttention(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [section]);
   return (
     <LangContext.Provider value={value}>
       <section className="biz-screen" aria-label={b.title}>
@@ -28,7 +44,9 @@ export default function BusinessScreen({ lang }) {
               aria-pressed={section === key}
               onClick={() => setSection(key)}
             >
-              {key === "alerts" ? alertsLabel(lang) : b.sections[key]}
+                           {key === "alerts"
+                ? (attention ? `${alertsLabel(lang)} (${attention})` : alertsLabel(lang))
+                : b.sections[key]}
             </button>
           ))}
         </div>
