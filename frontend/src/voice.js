@@ -89,28 +89,26 @@ export function describeItems(action, lang) {
 }
 
 // Turns a server response into what the screen shows and what is spoken.
+// Shown and spoken after a reminder is saved from voice. The reminder is already saved,
+// so this is a plain confirmation, not a question.
+const REMINDER_SAVED = {
+  en: (text, date) => `Reminder saved: ${text}, due ${date}.`,
+  hi: (text, date) => `रिमाइंडर सेव हुआ: ${text}, तारीख ${date}।`,
+  te: (text, date) => `రిమైండర్ సేవ్ అయింది: ${text}, గడువు ${date}.`,
+};
+
+// Turns a server response into what the screen shows and what is spoken.
 export function buildReply(data, lang) {
   const t = COPY[lang] || COPY.en;
   if (data.status === "needs_verification") {
     return { kind: "question", title: data.question, spoken: data.question, choices: data.choices || [] };
   }
-  if (data.status === "awaiting_confirmation") {
-    const action = data.action;
-    const spoken = `${t.kindLabels[action.kind] || action.kind}: ${describeItems(action, lang)}. ${t.confirmQuestion}`;
-    return { kind: "confirm", title: t.confirmQuestion, spoken, action };
   }
-  if (data.status === "answer") {
-    const answers = data.answers || [];
-    if (!answers.length) return { kind: "info", title: t.noProducts, spoken: t.noProducts };
-    const spoken = answers
-      .map((row) => `${localizedProduct(row.product, lang)} ${row.quantity} ${localizedUnit(row.unit, lang, row.quantity)}`)
-      .join(", ");
-    return { kind: "answer", title: t.checkResult, spoken: `${t.checkResult}: ${spoken}`, answers };
+  if (data.status === "remainder_saved") {
+    const write = REMINDER_SAVED[lang] || REMINDER_SAVED.en;
+    const message = write(data.remainder.text, data.remainder.due_on);
+    return { kind: "info", title: message, spoken: message };
   }
-  if (data.status === "report") return { kind: "info", title: data.message, spoken: data.message };
-  if (data.status === "nothing_low") return { kind: "info", title: t.noLow, spoken: t.noLow };
-  return { kind: "info", title: t.unknown, spoken: t.unknown };
-}
 
 // A short reply with a number ("3", "2 kg") answers the open question.
 // Anything longer is a new request and must not be merged with the old one.
