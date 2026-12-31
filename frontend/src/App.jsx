@@ -29,7 +29,7 @@ import {
 
 const STEP_KEYS = ["check", "add", "order", "receive", "sell"];
 const TABS = ["home", "stock", "sales", "orders", "shop", "profile"];
-const TAB_ICONS = { home: "🏠", stock: "📦", sales: "💰", orders: "🧾", shop: "⚙️", profile: "👤" };
+const TAB_ICONS = { home: "🛖", stock: "📦", sales: "💰", orders: "🧾", shop: "⚙️", profile: "👤" };
 const PHOTO_LIMIT = 8 * 1024 * 1024;
 
 function readStorage(key, fallback) {
