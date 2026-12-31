@@ -144,3 +144,27 @@ describe("Undo a Khata payment", () => {
     expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(1);
   });
 });
+
+describe("Void a stock-in purchase", () => {
+  it("proposes a void from Stock in and reverses only after Confirm", async () => {
+    const fetchMock = mockApi({
+      "GET /api/alerts": { counts: {} },
+      "GET /api/products": [],
+      "GET /api/customers": [],
+      "GET /api/purchases/recent?limit=10": [{
+        id: 5, supplier: "Wholesale", lines: [{ product: "rice", qty: 10, unit: "kg" }],
+        voided_at: null, created_at: "2026-12-31 10:00:00",
+      }],
+      "POST /api/purchases/5/void": { status: "awaiting_confirmation", action: { id: 31, preview: "Void purchase #5 from Wholesale: 10 kg rice." } },
+      "POST /api/business/actions/31/confirm": { action: { id: 31 }, result: { purchase_id: 5, voided: true } },
+    });
+    render(<BusinessScreen lang="en" />);
+    await userEvent.click(screen.getByRole("button", { name: "Stock in" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Void purchase" }));
+    expect(await screen.findByText(/Void purchase #5/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(1);
+  });
+});
