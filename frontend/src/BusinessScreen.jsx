@@ -290,6 +290,32 @@ function PurchasePanel() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  const recent = useData("/api/purchases/recent?limit=10");
+  const [voidProposal, setVoidProposal] = useState(null);
+  const [voidMessage, setVoidMessage] = useState("");
+  const [voidError, setVoidError] = useState("");
+
+  const askVoidPurchase = async (purchaseId) => {
+    setVoidError("");
+    setVoidMessage("");
+    try {
+      const result = await api(`/api/purchases/${purchaseId}/void`, { method: "POST" });
+      setVoidProposal(result.action);
+    } catch (err) {
+      setVoidError(fail(err));
+    }
+  };
+
+  const finishVoid = (result, outcome) => {
+    setVoidProposal(null);
+    if (outcome === "saved") {
+      setVoidMessage(b.saved);
+      recent.reload();
+    } else {
+      setVoidMessage(b.cancelled);
+    }
+  };
+
   const updateLine = (index, change) =>
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...change } : line)));
 
@@ -378,6 +404,7 @@ function PurchasePanel() {
       setSupplier("");
       setReadText("");
       setMessage(b.saved);
+      recent.reload();
     } else {
       setMessage(b.cancelled);
     }
@@ -438,6 +465,26 @@ function PurchasePanel() {
       </button>
       <Notice text={error} kind="error" />
       {proposal && <ProposalCard action={proposal} onDone={finish} onError={setError} />}
+
+      <Block title={b.recentPurchases} state={recent}>
+        {(recent.data || []).length === 0 && <p>{b.none}</p>}
+        <ul className="biz-list">
+          {(recent.data || []).map((p) => (
+            <li key={p.id}>
+              <span>
+                {`#${p.id} · ${p.supplier || "—"} · ${p.lines.map((l) => `${l.product} ${l.qty} ${l.unit}`).join(", ")}`}
+                {p.voided_at ? ` · ${b.voided}` : ""}
+              </span>
+              {!p.voided_at && (
+                <button type="button" onClick={() => askVoidPurchase(p.id)}>{b.voidPurchase}</button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <Notice text={voidError} kind="error" />
+        <Notice text={voidMessage} />
+        {voidProposal && <ProposalCard action={voidProposal} onDone={finishVoid} onError={setVoidError} />}
+      </Block>
     </div>
   );
 }
