@@ -3,14 +3,15 @@
     GET    /api/profile                        -> who is signed in, and how many records exist
     PUT    /api/profile/distributors/{id}      -> edit a distributor
     PUT    /api/profile/customers/{id}         -> edit a customer
-    DELETE /api/profile/products/{id}          -> delete a product
-    DELETE /api/profile/distributors/{id}      -> delete a distributor
-    DELETE /api/profile/categories/{id}        -> delete a category
-    DELETE /api/profile/customers/{id}         -> delete a customer
+    DELETE /api/profile/products/{id}          -> delete a product            (owner only)
+    DELETE /api/profile/distributors/{id}      -> delete a distributor        (owner only)
+    DELETE /api/profile/categories/{id}        -> delete a category           (owner only)
+    DELETE /api/profile/customers/{id}         -> delete a customer           (owner only)
     POST   /api/profile/account/delete         -> delete the login (password + DELETE)
 
 Deletions are proposed by the app only after an on-screen tap, and the server still checks
-the request. The account route needs a signed-in session, not just the shop code.
+the request. The account route needs a signed-in session, not just the shop code. The last
+active owner's login cannot be deleted, so the shop always keeps an owner.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import profile
 from .business import Business
-from .routes_auth import accounts_for, bearer_token
+from .routes_auth import OWNER_ONLY, accounts_for, bearer_token
 from .routes_business import _call, get_business
 from .security import SHOP_AUTH
 from .store import StoreError
@@ -87,22 +88,22 @@ def edit_customer(customer_id: int, body: CustomerEditIn, biz: Business = Depend
     return _call(biz, profile.update_customer, biz, customer_id, body.name, _text(body.phone))
 
 
-@router.delete("/api/profile/products/{product_id}")
+@router.delete("/api/profile/products/{product_id}", dependencies=[OWNER_ONLY])
 def remove_product(product_id: int, biz: Business = Depends(get_business)):
     return _call(biz, profile.delete_product, biz, product_id)
 
 
-@router.delete("/api/profile/distributors/{distributor_id}")
+@router.delete("/api/profile/distributors/{distributor_id}", dependencies=[OWNER_ONLY])
 def remove_distributor(distributor_id: int, biz: Business = Depends(get_business)):
     return _call(biz, profile.delete_distributor, biz, distributor_id)
 
 
-@router.delete("/api/profile/categories/{category_id}")
+@router.delete("/api/profile/categories/{category_id}", dependencies=[OWNER_ONLY])
 def remove_category(category_id: int, biz: Business = Depends(get_business)):
     return _call(biz, profile.delete_category, biz, category_id)
 
 
-@router.delete("/api/profile/customers/{customer_id}")
+@router.delete("/api/profile/customers/{customer_id}", dependencies=[OWNER_ONLY])
 def remove_customer(customer_id: int, biz: Business = Depends(get_business)):
     return _call(biz, profile.delete_customer, biz, customer_id)
 
@@ -110,9 +111,14 @@ def remove_customer(customer_id: int, biz: Business = Depends(get_business)):
 @router.post("/api/profile/account/delete")
 def remove_account(body: AccountDeleteIn, request: Request):
     accounts = accounts_for(request)
-    user = accounts.user_for_token(bearer_token(request))
+    user = accounts.user_with_role_for_token(bearer_token(request))
     if user is None:
         raise HTTPException(status_code=401, detail="Sign in with your own account to delete it.")
+    if user["role"] == "owner" and accounts.count_active_owners() <= 1:
+        raise HTTPException(
+            status_code=400,
+            detail="This is the only login with owner access. Make another account an owner first.",
+        )
     try:
         return profile.delete_account(accounts, user["id"], body.password, body.confirm)
     except StoreError as exc:
