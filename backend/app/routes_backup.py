@@ -1,6 +1,6 @@
 """HTTP route for a database backup download.
 
-    GET /api/backup -> the whole database as a file (signed-in users only). Changes nothing.
+    GET /api/backup -> the whole database as a file (owner only). Changes nothing.
 """
 
 from __future__ import annotations
@@ -10,9 +10,9 @@ from fastapi.responses import Response
 
 from .backup import snapshot_bytes
 from .business import _today_ist
-from .security import SHOP_AUTH
+from .routes_auth import OWNER_ONLY
 
-router = APIRouter(dependencies=[SHOP_AUTH])
+router = APIRouter(dependencies=[OWNER_ONLY])
 
 
 @router.get("/api/backup")

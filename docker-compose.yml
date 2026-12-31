@@ -17,6 +17,8 @@ services:
       - ALL
     environment:
       KIRANA_DB: /data/kirana.db
+      # Must match the host binding below, so the backend can refuse an open API on a network address.
+      HOST_BIND: ${HOST_BIND:-127.0.0.1}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       # Empty = open local mode. Set KIRANA_API_TOKEN in a .env file before sharing the network.
       KIRANA_API_TOKEN: ${KIRANA_API_TOKEN:-}
