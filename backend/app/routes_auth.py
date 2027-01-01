@@ -11,6 +11,9 @@ Owner-only account management:
     POST  /api/auth/users                  {username, password, role} -> the new account
     PATCH /api/auth/users/{id}             {role?, disabled?}         -> the changed account
     POST  /api/auth/users/{id}/password    {password}                 -> {ok}
+    GET   /api/auth/audit?limit=100        -> account changes, newest first
+
+Every account change is written to the account log, done or refused. Passwords never are.
 
 Login and logout are open on purpose: they are how a user gets a token. Accounts are
 first created on the server with `python -m app.auth create-user <name>`.
@@ -22,11 +25,12 @@ SHOP_AUTH (any signed-in person) or OWNER_ONLY (the owner only).
 from __future__ import annotations
 
 import hmac
-from typing import Literal
+from typing import Any, Callable, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from .audit import record_account_change, recent_account_changes
 from .auth import Accounts, AccountNotFound, AuthError, LockedOut, configured_token
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -89,6 +93,8 @@ def require_owner(request: Request) -> dict:
 
 
 OWNER_ONLY = Depends(require_owner)
+# Same check as OWNER_ONLY, but the route also gets the caller, for the account log.
+OWNER_USER = Depends(require_owner)
 
 
 class LoginIn(BaseModel):
@@ -111,14 +117,31 @@ class PasswordIn(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
-def _admin_call(fn, *args):
-    """Run an account change. Not found is 404; a refused change is 400 with the reason."""
+def _audited(
+    request: Request,
+    actor: dict,
+    action: str,
+    target_id: int | None,
+    target_name: str | None,
+    change: Callable[[], Any],
+    detail_of: Callable[[Any], str | None] | None = None,
+) -> Any:
+    """Run one account change and record it.
+
+    A refusal is recorded with its reason and answered with its status code: not found is 404,
+    any other refusal is 400. A success is recorded with the detail, if one is given."""
+    store = request.app.state.store
     try:
-        return fn(*args)
+        result = change()
     except AccountNotFound as exc:
+        record_account_change(store, actor, action, target_id, target_name, "refused", str(exc))
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except AuthError as exc:
+        record_account_change(store, actor, action, target_id, target_name, "refused", str(exc))
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    detail = detail_of(result) if detail_of else None
+    record_account_change(store, actor, action, target_id, target_name, "done", detail)
+    return result
 
 
 def _user_or_404(accounts: Accounts, user_id: int) -> dict:
@@ -168,26 +191,68 @@ def list_users(request: Request):
     return accounts_for(request).list_users()
 
 
-@router.post("/users", status_code=201, dependencies=[OWNER_ONLY])
-def create_account(body: NewUserIn, request: Request):
+@router.post("/users", status_code=201)
+def create_account(body: NewUserIn, request: Request, actor: dict = OWNER_USER):
     accounts = accounts_for(request)
-    user_id = _admin_call(accounts.create_user, body.username, body.password, body.role)
+    user_id = _audited(
+        request,
+        actor,
+        "create",
+        None,
+        body.username.strip(),
+        lambda: accounts.create_user(body.username, body.password, body.role),
+        lambda new_id: f"Account {new_id} created as {body.role}.",
+    )
     return _user_or_404(accounts, user_id)
 
 
-@router.patch("/users/{user_id}", dependencies=[OWNER_ONLY])
-def change_account(user_id: int, body: UserChangeIn, request: Request):
+@router.patch("/users/{user_id}")
+def change_account(user_id: int, body: UserChangeIn, request: Request, actor: dict = OWNER_USER):
     if body.role is None and body.disabled is None:
         raise HTTPException(status_code=400, detail="Nothing to change.")
     accounts = accounts_for(request)
+    before = accounts.get_user(user_id)
+    name = before["username"] if before else None
     if body.role is not None:
-        _admin_call(accounts.set_role, user_id, body.role)
+        old_role = before["role"] if before else None
+        _audited(
+            request,
+            actor,
+            "role",
+            user_id,
+            name,
+            lambda: accounts.set_role(user_id, body.role),
+            lambda _: f"{old_role} -> {body.role}",
+        )
     if body.disabled is not None:
-        _admin_call(accounts.set_disabled, user_id, body.disabled)
+        _audited(
+            request,
+            actor,
+            "turn_off" if body.disabled else "turn_on",
+            user_id,
+            name,
+            lambda: accounts.set_disabled(user_id, body.disabled),
+            lambda _: "Signed out everywhere." if body.disabled else None,
+        )
     return _user_or_404(accounts, user_id)
 
 
-@router.post("/users/{user_id}/password", dependencies=[OWNER_ONLY])
-def reset_password(user_id: int, body: PasswordIn, request: Request):
-    _admin_call(accounts_for(request).reset_password, user_id, body.password)
+@router.post("/users/{user_id}/password")
+def reset_password(user_id: int, body: PasswordIn, request: Request, actor: dict = OWNER_USER):
+    accounts = accounts_for(request)
+    target = accounts.get_user(user_id)
+    _audited(
+        request,
+        actor,
+        "password",
+        user_id,
+        target["username"] if target else None,
+        lambda: accounts.reset_password(user_id, body.password),
+        lambda _: "Password changed. Signed out everywhere.",
+    )
     return {"ok": True}
+
+
+@router.get("/audit", dependencies=[OWNER_ONLY])
+def account_audit(request: Request, limit: int = Query(default=100, ge=1, le=500)):
+    return recent_account_changes(request.app.state.store, limit)
