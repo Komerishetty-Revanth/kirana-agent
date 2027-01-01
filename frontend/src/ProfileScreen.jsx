@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import "./profile.css";
 import { api, clearToken, errorText, LOGIN_REQUIRED_EVENT } from "./api.js";
 import { PROFILE } from "./profileCopy.js";
+import TeamPanel from "./TeamPanel.jsx";
 
 const SECTIONS = ["distributors", "customers", "products", "categories"];
 const LIST_PATH = {
@@ -184,6 +185,8 @@ export default function ProfileScreen({ lang }) {
           </div>
         );
       })}
+
+      <TeamPanel lang={lang} />
 
       <div className="profile-section profile-account">
         <h3>{t.accountTitle}</h3>
