@@ -31,6 +31,17 @@ const TEAM = {
     invalidResponse: "The service sent an unreadable reply.",
     requestFailed: "That did not work. Try again.",
     duplicateRecord: "This name already exists.",
+    auditTitle: "Account log",
+    auditHelp: "Every change to people and their access, including refused ones. Passwords are never shown.",
+    auditEmpty: "No changes yet.",
+    actions: {
+      create: "Added person",
+      role: "Role changed",
+      turn_off: "Turned off",
+      turn_on: "Turned on",
+      password: "Password reset",
+    },
+    outcomes: { done: "Done", refused: "Refused" },
   },
   hi: {
     title: "टीम",
@@ -59,6 +70,17 @@ const TEAM = {
     invalidResponse: "सेवा का जवाब समझ नहीं आया।",
     requestFailed: "यह काम नहीं हुआ। फिर कोशिश करें।",
     duplicateRecord: "यह नाम पहले से है।",
+    auditTitle: "खाता लॉग",
+    auditHelp: "लोगों और उनकी पहुँच में हर बदलाव, ठुकराए गए बदलाव भी। पासवर्ड कभी नहीं दिखते।",
+    auditEmpty: "अभी कोई बदलाव नहीं।",
+    actions: {
+      create: "व्यक्ति जोड़ा",
+      role: "भूमिका बदली",
+      turn_off: "बंद किया",
+      turn_on: "चालू किया",
+      password: "पासवर्ड बदला",
+    },
+    outcomes: { done: "हुआ", refused: "नहीं हुआ" },
   },
   te: {
     title: "టీమ్",
@@ -87,6 +109,17 @@ const TEAM = {
     invalidResponse: "సేవ నుంచి చదవలేని జవాబు వచ్చింది.",
     requestFailed: "అది పని చేయలేదు. మళ్లీ ప్రయత్నించండి.",
     duplicateRecord: "ఈ పేరు ఇప్పటికే ఉంది.",
+    auditTitle: "ఖాతా లాగ్",
+    auditHelp: "వ్యక్తులు, వారి అనుమతుల్లో ప్రతి మార్పు, తిరస్కరించినవి కూడా. పాస్‌వర్డ్‌లు ఎప్పుడూ చూపబడవు.",
+    auditEmpty: "ఇంకా మార్పులు లేవు.",
+    actions: {
+      create: "వ్యక్తిని జోడించారు",
+      role: "పాత్ర మార్చారు",
+      turn_off: "ఆఫ్ చేశారు",
+      turn_on: "ఆన్ చేశారు",
+      password: "పాస్‌వర్డ్ మార్చారు",
+    },
+    outcomes: { done: "అయింది", refused: "కాలేదు" },
   },
 };
 
@@ -101,17 +134,32 @@ export default function TeamPanel({ lang }) {
   const [resetValue, setResetValue] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [audit, setAudit] = useState([]);
+  const [auditError, setAuditError] = useState("");
+
+  // The account log is read-only and owner-only. A failure here does not hide the panel.
+  const loadAudit = useCallback(async () => {
+    try {
+      setAudit(await api("/api/auth/audit?limit=50"));
+      setAuditError("");
+    } catch (err) {
+      setAuditError(errorText(err, t));
+    }
+  }, [t]);
 
   const load = useCallback(async () => {
     try {
       const me = await api("/api/auth/role");
       setRole(me.role);
-      if (me.role === "owner") setUsers(await api("/api/auth/users"));
+      if (me.role === "owner") {
+        setUsers(await api("/api/auth/users"));
+        await loadAudit();
+      }
     } catch (err) {
       setRole("staff"); // hide the panel when we cannot confirm the owner role
       setError(errorText(err, t));
     }
-  }, [t]);
+  }, [t, loadAudit]);
 
   useEffect(() => {
     load();
@@ -225,6 +273,21 @@ export default function TeamPanel({ lang }) {
                 </button>
               </div>
             )}
+          </li>
+        ))}
+      </ul>
+
+      <h4>{t.auditTitle}</h4>
+      <p className="profile-note">{t.auditHelp}</p>
+      {auditError && <p role="alert" className="profile-error">{auditError}</p>}
+      {audit.length === 0 && !auditError && <p>{t.auditEmpty}</p>}
+      <ul className="profile-rows team-audit">
+        {audit.map((row) => (
+          <li key={row.id}>
+            <span>
+              {`${(row.created_at || "").slice(0, 16)} · ${row.actor_name} · ${t.actions[row.action] || row.action} · ${row.target_name || "—"} · ${t.outcomes[row.outcome] || row.outcome}`}
+            </span>
+            {row.detail && <small>{row.detail}</small>}
           </li>
         ))}
       </ul>

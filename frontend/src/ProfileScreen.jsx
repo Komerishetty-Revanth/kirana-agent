@@ -3,6 +3,7 @@ import "./profile.css";
 import { api, clearToken, errorText, LOGIN_REQUIRED_EVENT } from "./api.js";
 import { PROFILE } from "./profileCopy.js";
 import TeamPanel from "./TeamPanel.jsx";
+import OwnerOnly from "./OwnerOnly.jsx";
 
 const SECTIONS = ["distributors", "customers", "products", "categories"];
 const LIST_PATH = {
@@ -169,13 +170,16 @@ export default function ProfileScreen({ lang }) {
                             {t.edit}
                           </button>
                         )}
-                        <button
-                          type="button"
-                          className="danger"
-                          onClick={() => setAskingDelete({ section, id: row.id })}
-                        >
-                          {t.delete}
-                        </button>
+                        {/* Deleting is owner-only on the server, so staff do not see the button. */}
+                        <OwnerOnly>
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => setAskingDelete({ section, id: row.id })}
+                          >
+                            {t.delete}
+                          </button>
+                        </OwnerOnly>
                       </div>
                     )}
                   </li>
