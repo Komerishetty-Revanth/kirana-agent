@@ -1,8 +1,12 @@
-"""Audit log of confirmed, cancelled and failed pending actions.
+"""Audit log of confirmed, cancelled and failed pending actions, and of account changes.
 
 Every confirm or cancel goes through `perform`, so nothing changes without a record.
 A failed attempt (for example a second Confirm on the same action, or stock too low) is
 recorded too, so the owner can see what was tried. Rows are never edited or deleted.
+
+Account changes (creating a person, changing a role, turning an account off or on, and
+resetting a password) go to their own table through `record_account_change`. Passwords
+are never written to either log.
 """
 
 from __future__ import annotations
@@ -22,6 +26,23 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at  TEXT DEFAULT CURRENT_TIMESTAMP
 )
 """
+
+ACCOUNT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS account_audit_log (
+    id           INTEGER PRIMARY KEY,
+    actor_id     INTEGER,
+    actor_name   TEXT NOT NULL,
+    action       TEXT NOT NULL CHECK (action IN ('create', 'role', 'turn_off', 'turn_on', 'password')),
+    target_id    INTEGER,
+    target_name  TEXT,
+    outcome      TEXT NOT NULL CHECK (outcome IN ('done', 'refused')),
+    detail       TEXT,
+    created_at   TEXT DEFAULT CURRENT_TIMESTAMP
+)
+"""
+
+ACCOUNT_ACTIONS = ("create", "role", "turn_off", "turn_on", "password")
+ACCOUNT_OUTCOMES = ("done", "refused")
 
 _OUTCOME_FOR_VERB = {"confirm": "confirmed", "cancel": "cancelled"}
 
@@ -63,5 +84,46 @@ def recent(store: Store, limit: int = 100) -> list[dict[str, Any]]:
     with store.lock:
         rows = store.conn.execute(
             "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+# ------------------------------------------------------------ account changes
+def _ensure_account_table(store: Store) -> None:
+    with store.conn:
+        store.conn.execute(ACCOUNT_SCHEMA)
+
+
+def record_account_change(
+    store: Store,
+    actor: dict[str, Any],
+    action: str,
+    target_id: int | None,
+    target_name: str | None,
+    outcome: str,
+    detail: str | None = None,
+) -> None:
+    """Add one row to the account log. `actor` is the signed-in caller, as {"id", "username"}."""
+    if action not in ACCOUNT_ACTIONS:
+        raise ValueError(f"Unknown account action: {action}")
+    if outcome not in ACCOUNT_OUTCOMES:
+        raise ValueError(f"Unknown account outcome: {outcome}")
+    with store.lock:
+        _ensure_account_table(store)
+        with store.conn:
+            store.conn.execute(
+                "INSERT INTO account_audit_log "
+                "(actor_id, actor_name, action, target_id, target_name, outcome, detail) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (actor.get("id"), actor["username"], action, target_id, target_name, outcome, detail),
+            )
+
+
+def recent_account_changes(store: Store, limit: int = 100) -> list[dict[str, Any]]:
+    """Newest first. Done and refused changes both appear."""
+    with store.lock:
+        _ensure_account_table(store)
+        rows = store.conn.execute(
+            "SELECT * FROM account_audit_log ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
         return [dict(row) for row in rows]

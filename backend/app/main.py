@@ -40,6 +40,7 @@ from .voice_business import BUSINESS_KINDS, handle_business_voice
 from .security import SHOP_AUTH, configured_token, max_body_bytes
 from .store import Store, StoreError
 from .routes_backup import router as backup_router
+from .void_guard import owner_must_confirm_void
 from .routes_void import router as void_router
 
 log = logging.getLogger("kirana.api")
@@ -323,6 +324,7 @@ def _confirm_any(request: Request, action_id: int) -> Any:
 
 @api.post("/api/actions/{action_id}/confirm")
 def confirm(action_id: int, request: Request):
+    owner_must_confirm_void(request, store(), action_id)
     return _run(audit.perform, store(), action_id, "confirm",
                 lambda: _confirm_any(request, action_id))
 

@@ -1,8 +1,9 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import BusinessScreen from "./BusinessScreen.jsx";
+import { forgetRole } from "./OwnerOnly.jsx";
 
 // Route value: data (returned as-is) or a function(body) returning data.
 function mockApi(routes) {
@@ -17,8 +18,15 @@ function mockApi(routes) {
   return fetchMock;
 }
 
+// The owner sees the void and backup controls. The staff test gives its own role.
+const AS_OWNER = { "GET /api/auth/role": { id: 1, username: "owner", role: "owner" } };
+
+// Lets the pending role lookup finish before the screen is checked.
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
 beforeEach(() => {
   vi.unstubAllGlobals();
+  forgetRole();
 });
 
 describe("Sales screen", () => {
@@ -72,6 +80,7 @@ describe("Alerts tab count", () => {
 describe("Void a sale", () => {
   it("proposes a void from Reports and reverses only after Confirm", async () => {
     const fetchMock = mockApi({
+      ...AS_OWNER,
       "GET /api/sales/summary": { bills: 1, total_paise: 5000, by_mode_paise: { cash: 5000, upi: 0, credit: 0 }, outstanding_credit_paise: 0, discount_paise: 0 },
       "GET /api/reports/profit": { gross_profit_paise: 0, estimated: false },
       "GET /api/reports/top-products": [],
@@ -120,6 +129,7 @@ describe("Khata statement after a void", () => {
 describe("Undo a Khata payment", () => {
   it("proposes the undo and changes the statement only after Confirm", async () => {
     const fetchMock = mockApi({
+      ...AS_OWNER,
       "GET /api/alerts": { counts: {} },
       "GET /api/customers": [{ id: 4, name: "Ravi", phone: null, balance_paise: 3000 }],
       "GET /api/customers/4/statement": {
@@ -148,6 +158,7 @@ describe("Undo a Khata payment", () => {
 describe("Void a stock-in purchase", () => {
   it("proposes a void from Stock in and reverses only after Confirm", async () => {
     const fetchMock = mockApi({
+      ...AS_OWNER,
       "GET /api/alerts": { counts: {} },
       "GET /api/products": [],
       "GET /api/customers": [],
@@ -166,5 +177,46 @@ describe("Void a stock-in purchase", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
     expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/confirm"))).toHaveLength(1);
+  });
+});
+
+describe("Owner-only controls on the sales screen", () => {
+  it("hides the void and backup controls from staff", async () => {
+    mockApi({
+      "GET /api/alerts": { counts: {} },
+      "GET /api/auth/role": { id: 2, username: "helper", role: "staff" },
+      "GET /api/products": [],
+      "GET /api/customers": [],
+      "GET /api/purchases/recent?limit=10": [{
+        id: 5, supplier: "Wholesale", lines: [{ product: "rice", qty: 10, unit: "kg" }],
+        voided_at: null, created_at: "2026-12-31 10:00:00",
+      }],
+      "GET /api/prices": [],
+      "GET /api/aliases": [],
+      "GET /api/unit-conversions": [],
+    });
+    render(<BusinessScreen lang="en" />);
+    await userEvent.click(screen.getByRole("button", { name: "Stock in" }));
+    expect(await screen.findByText(/#5 · Wholesale/)).toBeInTheDocument();
+    await settle();
+    expect(screen.queryByRole("button", { name: "Void purchase" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Prices" }));
+    await settle();
+    expect(screen.queryByRole("button", { name: "Download backup" })).toBeNull();
+  });
+
+  it("shows the backup button to the owner", async () => {
+    mockApi({
+      "GET /api/alerts": { counts: {} },
+      ...AS_OWNER,
+      "GET /api/products": [],
+      "GET /api/prices": [],
+      "GET /api/aliases": [],
+      "GET /api/unit-conversions": [],
+    });
+    render(<BusinessScreen lang="en" />);
+    await userEvent.click(screen.getByRole("button", { name: "Prices" }));
+    expect(await screen.findByRole("button", { name: "Download backup" })).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import { api, downloadFile, errorText } from "./api.js";
 import { COPY } from "./copy.js";
 import { BIZ, rupees, toNumber } from "./businessCopy.js";
 import AlertsPanel, { alertsLabel } from "./AlertsPanel.jsx";
+import OwnerOnly from "./OwnerOnly.jsx";
 
 const SECTIONS = ["bill", "alerts", "stock", "khata", "dues", "reports", "settings"];
 
@@ -476,7 +477,9 @@ function PurchasePanel() {
                 {p.voided_at ? ` · ${b.voided}` : ""}
               </span>
               {!p.voided_at && (
-                <button type="button" onClick={() => askVoidPurchase(p.id)}>{b.voidPurchase}</button>
+                <OwnerOnly>
+                  <button type="button" onClick={() => askVoidPurchase(p.id)}>{b.voidPurchase}</button>
+                </OwnerOnly>
               )}
             </li>
           ))}
@@ -611,7 +614,9 @@ function KhataPanel() {
                     </span>
                     <span>{e.voided ? "—" : rupees(e.running_balance_paise)}</span>
                     {e.kind === "payment" && !e.voided && (
-                      <button type="button" onClick={() => askVoidPayment(e.id)}>{b.voidPayment}</button>
+                      <OwnerOnly>
+                        <button type="button" onClick={() => askVoidPayment(e.id)}>{b.voidPayment}</button>
+                      </OwnerOnly>
                     )}
                   </li>
                 ))}
@@ -807,7 +812,9 @@ function ReportsPanel() {
                 {r.voided_at ? ` · ${b.voided}` : ""}
               </span>
               {!r.voided_at && (
-                <button type="button" onClick={() => askVoid(r.id)}>{b.voidSale}</button>
+                <OwnerOnly>
+                  <button type="button" onClick={() => askVoid(r.id)}>{b.voidSale}</button>
+                </OwnerOnly>
               )}
             </li>
           ))}
@@ -840,7 +847,9 @@ function SettingsPanel() {
   return (
     <div className="biz-panel">
       <Notice text={message} />
-      <BackupButton />
+      <OwnerOnly>
+        <BackupButton />
+      </OwnerOnly>
       <PriceForm products={productList} onSaved={saved} />
       <Rows rows={prices.data} render={(p) =>
         `${p.product}: ${p.price_paise == null ? "—" : rupees(p.price_paise)}${p.cost_paise == null ? "" : ` · ${b.setCost}: ${rupees(p.cost_paise)}`}`} />
