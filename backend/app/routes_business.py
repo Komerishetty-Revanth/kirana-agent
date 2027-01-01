@@ -4,7 +4,7 @@ Every bill, Khata payment and supplier payment is proposed first, then confirmed
     POST /api/bills                          -> pending bill (nothing saved yet)
     POST /api/khata/payments                 -> pending payment (nothing saved yet)
     POST /api/supplier-payments              -> pending supplier payment (nothing saved yet)
-    POST /api/business/actions/{id}/confirm  -> saves it
+    POST /api/business/actions/{id}/confirm  -> saves it (voids: owner only)
     POST /api/business/actions/{id}/cancel   -> drops it
 """
 
@@ -25,6 +25,7 @@ from .reports import stock_value
 from .security import SHOP_AUTH
 from .store import StoreError
 from .summaries import build_summary
+from .void_guard import owner_must_confirm_void
 
 router = APIRouter(dependencies=[SHOP_AUTH])
 
@@ -210,7 +211,8 @@ def propose_bill(body: BillIn, biz: Business = Depends(get_business)):
 
 
 @router.post("/api/business/actions/{action_id}/confirm")
-def confirm_action(action_id: int, biz: Business = Depends(get_business)):
+def confirm_action(action_id: int, request: Request, biz: Business = Depends(get_business)):
+    owner_must_confirm_void(request, biz.store, action_id)
     return _call(biz, audit.perform, biz.store, action_id, "confirm",
                  lambda: confirm_business_action(biz, action_id))
 
