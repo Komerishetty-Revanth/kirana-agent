@@ -33,10 +33,12 @@ from .parser import parse_utterance
 from .purchases import confirm_business_action
 from .routes_profile import router as profile_router
 from .routes_reminders import router as reminders_router
+from .routes_auth import current_user
 from .routes_auth import router as auth_router
 from .routes_business import get_business
 from .routes_business import router as business_router
 from .voice_business import BUSINESS_KINDS, handle_business_voice
+from .voice_context import context_key, run_turn
 from .security import SHOP_AUTH, configured_token, max_body_bytes
 from .store import Store, StoreError
 from .routes_backup import router as backup_router
@@ -305,13 +307,23 @@ def health():
 @api.post("/api/voice")
 def voice(body: VoiceIn, request: Request):
     biz = get_business(request)
-    with store().lock:
-        handled = handle_business_voice(biz, body.text, body.language)
+    key = context_key(current_user(request))
+
+    def base(text: str, language: str | None) -> dict[str, Any]:
+        handled = handle_business_voice(biz, text, language)
         if handled is not None:
-            result = handled
-        else:
-            parsed = parse_utterance(body.text, store().product_names(), body.language)
-            result = _run(store().propose_from_parse, parsed)
+            return handled
+        parsed = parse_utterance(text, store().product_names(), language)
+        return _run(store().propose_from_parse, parsed)
+
+    with store().lock:
+        result = run_turn(
+            biz, key, body.text, body.language, base,
+            # Same functions as the buttons, so the owner check for voids and the audit log apply.
+            confirm_fn=lambda action_id: confirm(action_id, request),
+            cancel_fn=lambda action_id: cancel(action_id),
+            customer_names=[row["name"] for row in biz.customers()],
+        )
     result["heard"] = body.text
     return result
 
