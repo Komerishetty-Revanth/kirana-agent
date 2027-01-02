@@ -5,6 +5,7 @@ import { COPY } from "./copy.js";
 import { BIZ, rupees, toNumber } from "./businessCopy.js";
 import AlertsPanel, { alertsLabel } from "./AlertsPanel.jsx";
 import OwnerOnly from "./OwnerOnly.jsx";
+import FinancePanel from "./FinancePanel.jsx";
 
 const SECTIONS = ["bill", "alerts", "stock", "khata", "dues", "reports", "settings"];
 
@@ -58,6 +59,7 @@ export default function BusinessScreen({ lang }) {
         {section === "dues" && <DuesPanel />}
         {section === "reports" && <ReportsPanel />}
         {section === "settings" && <SettingsPanel />}
+        {section === "khata" && <FinancePanel lang={lang} />}
       </section>
     </LangContext.Provider>
   );
