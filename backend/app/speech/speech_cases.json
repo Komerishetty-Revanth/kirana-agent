@@ -1,0 +1,25 @@
+{
+  "note": "HAND-WRITTEN SIMULATED TRANSCRIPTS. These are NOT recorded speech and were NOT produced by any speech engine. They measure how well the parser reads text, not how well speech is recognised. Replace or add real shop recordings transcribed by a provider before quoting any speech accuracy.",
+  "products": ["milk", "bread", "cool drink", "eggs", "sugar", "rice", "oil", "biscuits", "curd"],
+  "cases": [
+    {"id": "en-add-litre", "heard": "1 l milk add", "expected": {"intent": "add", "product": "milk", "qty": 1.0, "unit": "l"}},
+    {"id": "en-add-packets", "heard": "20 packets of milk add cheyyi", "expected": {"intent": "add", "product": "milk", "qty": 20.0, "unit": "packet"}},
+    {"id": "en-sale-bread", "heard": "bread 3 sold", "expected": {"intent": "sale", "product": "bread", "qty": 3.0}},
+    {"id": "en-receive-cooldrink", "heard": "cool drink 2 receive", "expected": {"intent": "receive", "product": "cool drink", "qty": 2.0}},
+    {"id": "en-check-milk", "heard": "milk entha undhi", "expected": {"intent": "check", "product": "milk"}},
+    {"id": "en-order", "heard": "order cheyyi", "expected": {"intent": "order"}},
+    {"id": "en-eggs-pieces", "heard": "eggs 30 pieces add", "expected": {"intent": "add", "product": "eggs", "qty": 30.0, "unit": "piece"}},
+    {"id": "en-sugar-kg", "heard": "sugar 2 kg add", "expected": {"intent": "add", "product": "sugar", "qty": 2.0, "unit": "kg"}},
+    {"id": "en-oil-ml-sale", "heard": "oil 500 ml sale", "expected": {"intent": "sale", "product": "oil", "qty": 500.0, "unit": "ml"}},
+    {"id": "hi-add-packets", "heard": "दूध 4 पैकेट डालो", "expected": {"intent": "add", "product": "milk", "qty": 4.0, "unit": "packet"}},
+    {"id": "hi-add-bread-number-word", "heard": "दस ब्रेड जोड़ो", "expected": {"intent": "add", "product": "bread", "qty": 10.0}},
+    {"id": "hi-check-milk", "heard": "दूध कितना है", "expected": {"intent": "check", "product": "milk"}},
+    {"id": "te-add-milk", "heard": "ఐదు పాలు పెట్టండి", "expected": {"intent": "add", "product": "milk", "qty": 5.0}},
+    {"id": "te-check-milk", "heard": "ఎంత పాలు ఉంది", "expected": {"intent": "check", "product": "milk"}},
+    {"id": "te-order", "heard": "ఆర్డర్ చేయండి", "expected": {"intent": "order"}},
+    {"id": "mix-romanised-telugu", "heard": "paalu 5 pettandi", "expected": {"intent": "add", "product": "milk", "qty": 5.0}},
+    {"id": "asr-noisy-milk-litre", "heard": "one litre melk add", "expected": {"intent": "add", "product": "milk", "qty": 1.0, "unit": "l"}},
+    {"id": "asr-noisy-bread-sold", "heard": "bred 3 sold", "expected": {"intent": "sale", "product": "bread", "qty": 3.0}},
+    {"id": "asr-noisy-sugar", "heard": "shugar 2 kg add", "expected": {"intent": "add", "product": "sugar", "qty": 2.0, "unit": "kg"}}
+  ]
+}
