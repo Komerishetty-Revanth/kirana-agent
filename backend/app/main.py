@@ -42,6 +42,7 @@ from .store import Store, StoreError
 from .routes_backup import router as backup_router
 from .void_guard import owner_must_confirm_void
 from .routes_void import router as void_router
+from .routes_batch2 import router as batch2_router
 
 log = logging.getLogger("kirana.api")
 
@@ -455,3 +456,4 @@ app.include_router(profile_router)
 app.include_router(reminders_router)
 app.include_router(backup_router)
 app.include_router(void_router)
+app.include_router(batch2_router)
